@@ -1,13 +1,13 @@
 import { MapBuilder } from './builder';
 
 /**
- * MAP 04 — VERTICAL. Three-story high-rise under construction (floors at 0 m, 4.4 m, 8.8 m).
+ * MAP 04 — SKYFRAME. Three-story high-rise under construction (floors at 0 m, 4.4 m, 8.8 m).
  * T spawn on the street; CT spawn on the open top floor. A on floor 2 (east), B on floor 3 (west).
  * Two stairwells per level, a working elevator (ground↔2↔3), and an open atrium with vertical sightlines.
  */
-export function buildVertical() {
+export function buildSkyframe() {
   const F = 4.4;
-  const m = new MapBuilder('vertical', 'Vertical', 'High-rise construction site. Fight across three floors, through an open atrium and up a working elevator.', 40, 40, {
+  const m = new MapBuilder('skyframe', 'Skyframe', 'High-rise construction site. Fight across three floors, through an open atrium and up a working elevator.', 40, 40, {
     sky: 0x7fa8d0, skyHorizon: 0xdcd6cc, fog: 0xcfcac2, fogNear: 60, fogFar: 300,
     sunDir: { x: 0.5, y: 0.75, z: -0.3 }, sunColor: 0xfff2dc, sunIntensity: 2.8, hemiSky: 0xbcd0e6, hemiGround: 0x7a7266, hemiIntensity: 1.1, ambientSound: 'highrise',
   }, { H: 'concrete_dark', '#': 'concrete', M: 'scaffold', N: 'concrete_dark', '=': 'concrete', '.': 'concrete', ',': 'tile_floor', ';': 'concrete_dark', '^': 'concrete', w: 'hazard', c: 'crate', C: 'metal_rust', o: 'metal_rust', p: 'concrete_dark', g: 'metal_grate', ceil: 'concrete', lintel: 'metal' }, 2, F);

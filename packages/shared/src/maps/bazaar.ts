@@ -1,12 +1,12 @@
 import { MapBuilder } from './builder';
 
 /**
- * MAP 02 — MIRAGE CITY. Original Mediterranean old-town layout.
- * T spawn SW, CT spawn NE. A (SE courtyard) via A Main street, covered Palace, or Mid→Connector/Jungle.
- * B (NW plaza) via covered Apartments, Short (from Mid), or the long Market street from CT. Raised Window overlooks Mid.
+ * MAP 02 — BAZAAR. Original Mediterranean old-town layout.
+ * T spawn SW, CT spawn NE. A (SE courtyard) via Spice Street, the covered Arcade, or Plaza→Passage/Garden.
+ * B (NW plaza) via the covered Lofts, the Alley (from the Plaza), or the long Souk from CT. A raised Lookout overlooks the Plaza.
  */
-export function buildMirage() {
-  const m = new MapBuilder('mirage', 'Mirage City', 'Colorful Mediterranean old town. Rooftop sightlines, a bustling market and tight apartment corridors.', 48, 48, {
+export function buildBazaar() {
+  const m = new MapBuilder('bazaar', 'Bazaar', 'Colorful harbor old town. Rooftop sightlines, a bustling souk and tight loft corridors.', 48, 48, {
     sky: 0x5ea6e6, skyHorizon: 0xf2e6cc, fog: 0xeadfc6, fogNear: 70, fogFar: 280,
     sunDir: { x: 0.35, y: 0.85, z: 0.4 }, sunColor: 0xfff4e0, sunIntensity: 3.2, hemiSky: 0xc8e0f8, hemiGround: 0xc8a878, hemiIntensity: 1.2, ambientSound: 'city',
   }, { H: 'plaster_ochre', '#': 'plaster', M: 'plaster_blue', N: 'plaster_white', '=': 'plaster_ochre', '.': 'cobble', ',': 'tile_floor', ';': 'stone', '^': 'stone', w: 'plaster_white', ceil: 'wood', lintel: 'plaster', c: 'crate' });
@@ -22,29 +22,29 @@ export function buildMirage() {
 
   // --- A Site (SE courtyard)
   m.rect(30, 27, 43, 38, ',').site('A', 30, 27, 43, 38);
-  m.rect(40, 27, 43, 30, '2').rect(39, 27, 39, 30, '1').callout('Firebox', 39, 27, 43, 30, 0.9);
+  m.rect(40, 27, 43, 30, '2').rect(39, 27, 39, 30, '1').callout('Planter', 39, 27, 43, 30, 0.9);
   m.cellAt(34, 31, 'C').cellAt(35, 31, 'c').cellAt(37, 35, 'c').cellAt(32, 36, 'o').rect(33, 28, 34, 28, 'w').cellAt(41, 35, 'C');
-  m.rect(10, 37, 26, 39, '.').callout('A Main', 10, 37, 26, 39);
-  m.rect(25, 33, 29, 39, '.').callout('A Ramp', 25, 33, 29, 39);
+  m.rect(10, 37, 26, 39, '.').callout('Spice Street', 10, 37, 26, 39);
+  m.rect(25, 33, 29, 39, '.').callout('Fountain Ramp', 25, 33, 29, 39);
   m.cellAt(27, 35, 'c').cellAt(20, 38, 'o');
-  m.rect(10, 42, 34, 44, '_').callout('Palace', 10, 42, 34, 44);
-  m.rect(33, 39, 36, 41, '.').callout('Palace Exit', 33, 39, 36, 41);
+  m.rect(10, 42, 34, 44, '_').callout('Arcade', 10, 42, 34, 44);
+  m.rect(33, 39, 36, 41, '.').callout('Arcade Steps', 33, 39, 36, 41);
   m.stairs(33, 39, 36, 39, 'N', 1).cellAt(33, 39, '1');
-  m.rect(30, 21, 34, 26, '.').callout('Jungle', 30, 21, 34, 26);
+  m.rect(30, 21, 34, 26, '.').callout('Garden', 30, 21, 34, 26);
   m.cellAt(31, 24, 'w').cellAt(32, 24, 'w');
-  m.rect(40, 11, 43, 26, '.').callout('CT to A', 40, 11, 43, 26);
+  m.rect(40, 11, 43, 26, '.').callout('Harbor Walk', 40, 11, 43, 26);
   m.cellAt(42, 18, 'C');
 
   // --- Mid
-  m.rect(10, 28, 17, 31, '.').callout('Top Mid', 10, 28, 17, 31);
-  m.rect(18, 16, 27, 31, '.').callout('Mid', 18, 16, 27, 31);
+  m.rect(10, 28, 17, 31, '.').callout('Upper Plaza', 10, 28, 17, 31);
+  m.rect(18, 16, 27, 31, '.').callout('Plaza', 18, 16, 27, 31);
   m.cellAt(22, 24, 'C').cellAt(23, 24, 'c').cellAt(19, 19, 'c').rect(24, 28, 26, 28, 'w');
-  m.rect(28, 22, 29, 24, '_').callout('Connector', 28, 22, 29, 24);
+  m.rect(28, 22, 29, 24, '_').callout('Passage', 28, 22, 29, 24);
   // Window: raised room overlooking mid, connected to CT
   m.rect(26, 12, 29, 15, '_');
   m.rect(26, 15, 29, 15, '.');
-  m.stairs(26, 12, 29, 14, 'N', 1).callout('Window', 26, 12, 29, 15, 1.3);
-  m.rect(30, 11, 37, 12, '.').stairs(30, 11, 32, 12, 'W', 1).callout('Short CT', 30, 11, 37, 12);
+  m.stairs(26, 12, 29, 14, 'N', 1).callout('Lookout', 26, 12, 29, 15, 1.3);
+  m.rect(30, 11, 37, 12, '.').stairs(30, 11, 32, 12, 'W', 1).callout('Lookout Stairs', 30, 11, 37, 12);
   m.rect(26, 12, 29, 12, '3'); m.rect(30, 11, 30, 12, '3');
   m.rect(36, 10, 37, 10, '.');
   m.rect(8, 31, 10, 32, '.');
@@ -53,12 +53,12 @@ export function buildMirage() {
   m.rect(4, 4, 14, 13, ',').site('B', 4, 4, 14, 13);
   m.rect(4, 4, 7, 6, '2').rect(8, 4, 8, 6, '1');
   m.cellAt(9, 9, 'C').cellAt(10, 9, 'c').cellAt(6, 11, 'c').cellAt(13, 6, 'o').rect(11, 12, 12, 12, 'w');
-  m.rect(3, 22, 6, 32, '_').callout('Apartments', 3, 17, 10, 32);
+  m.rect(3, 22, 6, 32, '_').callout('Lofts', 3, 17, 10, 32);
   m.rect(3, 17, 10, 21, '_');
-  m.rect(5, 14, 7, 16, 'D').callout('B Apps', 5, 14, 7, 16);
-  m.rect(11, 14, 17, 15, '.').callout('Short', 11, 14, 17, 15);
+  m.rect(5, 14, 7, 16, 'D').callout('Loft Door', 5, 14, 7, 16);
+  m.rect(11, 14, 17, 15, '.').callout('Alley', 11, 14, 17, 15);
   m.rect(18, 14, 18, 15, '.');
-  m.rect(15, 4, 37, 7, '.').callout('Market', 15, 4, 37, 7);
+  m.rect(15, 4, 37, 7, '.').callout('Souk', 15, 4, 37, 7);
   m.rect(15, 4, 15, 7, '.');
   m.cellAt(20, 5, 'c').cellAt(24, 6, 'C').cellAt(28, 4, 'c').cellAt(32, 6, 'o').cellAt(17, 7, 'c');
   m.rect(38, 4, 38, 7, '.');

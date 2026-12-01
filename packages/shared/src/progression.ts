@@ -35,7 +35,7 @@ const WEEKLY_POOL: ChallengeDef[] = [
   { id: 'w_kills', title: 'Get 200 kills', stat: 'kills', goal: 200, xp: 2500, reward: 'key' }, { id: 'w_win', title: 'Win 10 matches', stat: 'wins', goal: 10, xp: 3000, reward: 'key' },
   { id: 'w_knife', title: 'Get 3 knife kills', stat: 'knifeKills', goal: 3, xp: 2000, reward: 'pack_seasonal' }, { id: 'w_sniper', title: 'Get 30 sniper kills', stat: 'sniperKills', goal: 30, xp: 2500, reward: 'key' },
   { id: 'w_defuse', title: 'Defuse the charge 8 times', stat: 'defuses', goal: 8, xp: 2500, reward: 'pack_community' }, { id: 'w_mvp', title: 'Earn 20 MVP awards', stat: 'mvps', goal: 20, xp: 2500, reward: 'key' },
-  { id: 'w_maps', title: 'Play 5 matches on Nuclear Facility', stat: 'map', map: 'nuclear', goal: 5, xp: 2000, reward: 'pack_community' }, { id: 'w_vert', title: 'Play 5 matches on Vertical', stat: 'map', map: 'vertical', goal: 5, xp: 2000, reward: 'pack_community' },
+  { id: 'w_maps', title: 'Play 5 matches on Reactor', stat: 'map', map: 'reactor', goal: 5, xp: 2000, reward: 'pack_community' }, { id: 'w_vert', title: 'Play 5 matches on Skyframe', stat: 'map', map: 'skyframe', goal: 5, xp: 2000, reward: 'pack_community' },
 ];
 
 export const dayKey = (ms: number) => new Date(ms).toISOString().slice(0, 10);

@@ -15,7 +15,7 @@ export class GameManager {
   sanitizeConfig(raw: any): MatchConfig {
     const modes: GameMode[] = ['competitive', 'wingman', 'casual', 'deathmatch', 'custom'];
     const mode = modes.includes(raw?.mode) ? raw.mode : 'casual';
-    const map = MAP_IDS().includes(raw?.mapId) ? raw.mapId : 'dustline';
+    const map = MAP_IDS().includes(raw?.mapId) ? raw.mapId : 'sunscar';
     const over: Partial<MatchConfig> = {};
     if ([1, 2, 3, 4, 5].includes(raw?.botDifficulty)) over.botDifficulty = raw.botDifficulty as BotDifficulty;
     if (mode === 'custom') {

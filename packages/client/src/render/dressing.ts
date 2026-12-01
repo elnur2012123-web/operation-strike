@@ -12,11 +12,11 @@ type Face = { b: Brush; axis: 'x' | 'z'; side: 1 | -1; plane: number; a0: number
 
 interface Style { frame: number; glassLit: number; shutters: number[]; sill: number; winW: number; winH: number; spacing: number; streak: number; scatter: ('rock' | 'grass' | 'trash' | 'plank' | 'leaf')[]; stains: boolean; hills: number | null; skyline: boolean }
 const STYLES: Record<string, Style> = {
-  dustline: { frame: 0x5a3c22, glassLit: 0.15, shutters: [0x4a6a8a, 0x7a5030], sill: 0xc8b48a, winW: 0.9, winH: 1.25, spacing: 3.6, streak: 0x3a2a18, scatter: ['rock', 'rock', 'grass', 'trash'], stains: false, hills: 0xc8a878, skyline: false },
-  mirage: { frame: 0xf0ece4, glassLit: 0.2, shutters: [0x2e6e9a, 0x3a7a5a, 0x2a5a8a], sill: 0xe8e0d0, winW: 0.85, winH: 1.3, spacing: 3.0, streak: 0x4a3a28, scatter: ['rock', 'trash', 'leaf'], stains: false, hills: 0xc8b890, skyline: false },
-  nuclear: { frame: 0x50565c, glassLit: 0.3, shutters: [], sill: 0x7a7e82, winW: 1.8, winH: 0.9, spacing: 4.2, streak: 0x2a2a28, scatter: ['rock', 'trash', 'plank'], stains: true, hills: 0x7a8278, skyline: false },
-  vertical: { frame: 0x3a3e44, glassLit: 0.25, shutters: [], sill: 0x8a8a88, winW: 1.6, winH: 1.5, spacing: 3.2, streak: 0x262626, scatter: ['plank', 'rock', 'trash'], stains: true, hills: null, skyline: true },
-  inferno: { frame: 0x4a3018, glassLit: 0.25, shutters: [0x3e5a2a, 0x6a3a22, 0x2a4a5a], sill: 0xd8ccb4, winW: 0.8, winH: 1.3, spacing: 3.2, streak: 0x3a3020, scatter: ['grass', 'grass', 'rock', 'leaf'], stains: false, hills: 0x6a7a4a, skyline: false },
+  sunscar: { frame: 0x5a3c22, glassLit: 0.15, shutters: [0x4a6a8a, 0x7a5030], sill: 0xc8b48a, winW: 0.9, winH: 1.25, spacing: 3.6, streak: 0x3a2a18, scatter: ['rock', 'rock', 'grass', 'trash'], stains: false, hills: 0xc8a878, skyline: false },
+  bazaar: { frame: 0xf0ece4, glassLit: 0.2, shutters: [0x2e6e9a, 0x3a7a5a, 0x2a5a8a], sill: 0xe8e0d0, winW: 0.85, winH: 1.3, spacing: 3.0, streak: 0x4a3a28, scatter: ['rock', 'trash', 'leaf'], stains: false, hills: 0xc8b890, skyline: false },
+  reactor: { frame: 0x50565c, glassLit: 0.3, shutters: [], sill: 0x7a7e82, winW: 1.8, winH: 0.9, spacing: 4.2, streak: 0x2a2a28, scatter: ['rock', 'trash', 'plank'], stains: true, hills: 0x7a8278, skyline: false },
+  skyframe: { frame: 0x3a3e44, glassLit: 0.25, shutters: [], sill: 0x8a8a88, winW: 1.6, winH: 1.5, spacing: 3.2, streak: 0x262626, scatter: ['plank', 'rock', 'trash'], stains: true, hills: null, skyline: true },
+  oldquarter: { frame: 0x4a3018, glassLit: 0.25, shutters: [0x3e5a2a, 0x6a3a22, 0x2a4a5a], sill: 0xd8ccb4, winW: 0.8, winH: 1.3, spacing: 3.2, streak: 0x3a3020, scatter: ['grass', 'grass', 'rock', 'leaf'], stains: false, hills: 0x6a7a4a, skyline: false },
 };
 const WALLISH = new Set(['sandstone', 'plaster', 'plaster_blue', 'plaster_ochre', 'plaster_white', 'concrete', 'concrete_dark', 'brick', 'stone', 'metal', 'metal_rust']);
 
@@ -60,7 +60,7 @@ function gradientTex(kind: 'streak' | 'contact' | 'stain' | 'grass' | 'cloud', s
 
 export function buildDressing(map: MapDef, quality: 'low' | 'medium' | 'high'): { group: THREE.Group; update: (t: number) => void } {
   const group = new THREE.Group(); group.name = 'dressing';
-  const st = STYLES[map.id] ?? STYLES.dustline; const r = rng(map.id.length * 7919 + 11);
+  const st = STYLES[map.id] ?? STYLES.sunscar; const r = rng(map.id.length * 7919 + 11);
   const world = mapWorld(map.id).world; const faces = exposedFaces(map, world) as (Face & { open: (x: number, y: number, z: number) => boolean })[];
   const geos = new Map<string, THREE.BufferGeometry[]>(); const mats = new Map<string, THREE.Material>();
   const put = (key: string, mat: () => THREE.Material, g: THREE.BufferGeometry, m: THREE.Matrix4) => { g.applyMatrix4(m); let l = geos.get(key); if (!l) { geos.set(key, (l = [])); mats.set(key, mat()); } l.push(g.index ? g.toNonIndexed() : g); };
@@ -81,7 +81,7 @@ export function buildDressing(map: MapDef, quality: 'low' | 'medium' | 'high'): 
       const ww = st.winW, wh = st.winH;
       put(lit ? 'glassLit' : 'glass', lit ? () => new THREE.MeshStandardMaterial({ color: 0x3a2a18, emissive: 0xffb466, emissiveIntensity: 1.4, roughness: 0.4 }) : () => new THREE.MeshPhysicalMaterial({ color: 0x1a2430, roughness: 0.08, metalness: 0.6, clearcoat: 1 }),
         new THREE.PlaneGeometry(ww, wh), faceMatrix(f, a, y, 0.012));
-      const fm = 'frame'; const fr = std(st.frame, 0.7, map.id === 'vertical' || map.id === 'nuclear' ? 0.6 : 0);
+      const fm = 'frame'; const fr = std(st.frame, 0.7, map.id === 'skyframe' || map.id === 'reactor' ? 0.6 : 0);
       for (const [bw, bh, ox, oy] of [[ww + 0.16, 0.08, 0, wh / 2 + 0.04], [ww + 0.16, 0.08, 0, -wh / 2 - 0.04], [0.08, wh, -ww / 2 - 0.04, 0], [0.08, wh, ww / 2 + 0.04, 0], [0.04, wh, 0, 0]] as const) {
         if (bw === 0.04 && st.winW > 1.2) { /* mullion only on tall single windows */ }
         put(fm, fr, new THREE.BoxGeometry(bw, bh, 0.07), faceMatrix(f, a + 0, y, 0.035).multiply(new THREE.Matrix4().makeTranslation(ox, oy, 0)));
@@ -96,7 +96,7 @@ export function buildDressing(map: MapDef, quality: 'low' | 'medium' | 'high'): 
           put('shut' + sc, std(sc, 0.75), g, m);
         }
       }
-      if (map.id === 'inferno' || map.id === 'mirage') if (r() < 0.25) put('flower', std(0x7a4020, 0.9), new THREE.BoxGeometry(ww, 0.18, 0.2), faceMatrix(f, a, y - wh / 2 - 0.04, 0.16));
+      if (map.id === 'oldquarter' || map.id === 'bazaar') if (r() < 0.25) put('flower', std(0x7a4020, 0.9), new THREE.BoxGeometry(ww, 0.18, 0.2), faceMatrix(f, a, y - wh / 2 - 0.04, 0.16));
     }
   }
 
@@ -137,8 +137,8 @@ export function buildDressing(map: MapDef, quality: 'low' | 'medium' | 'high'): 
     const rock = new THREE.DodecahedronGeometry(1, 0); const grassTex = gradientTex('grass', 4);
     const tuft = mergeGeometries([new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0), new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0).rotateY(Math.PI / 2), new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0).rotateY(Math.PI / 4)])!;
     const defs: Record<string, { geo: THREE.BufferGeometry; mat: THREE.Material; scale: [number, number]; flat?: boolean }> = {
-      rock: { geo: rock, mat: new THREE.MeshStandardMaterial({ color: map.id === 'nuclear' || map.id === 'vertical' ? 0x6a6a66 : 0xa08c6c, roughness: 0.95, flatShading: true }), scale: [0.04, 0.13] },
-      grass: { geo: tuft, mat: new THREE.MeshStandardMaterial({ map: grassTex, alphaTest: 0.5, side: THREE.DoubleSide, color: map.id === 'inferno' ? 0x7a8a4a : 0xb0a060, roughness: 1 }), scale: [0.25, 0.55] },
+      rock: { geo: rock, mat: new THREE.MeshStandardMaterial({ color: map.id === 'reactor' || map.id === 'skyframe' ? 0x6a6a66 : 0xa08c6c, roughness: 0.95, flatShading: true }), scale: [0.04, 0.13] },
+      grass: { geo: tuft, mat: new THREE.MeshStandardMaterial({ map: grassTex, alphaTest: 0.5, side: THREE.DoubleSide, color: map.id === 'oldquarter' ? 0x7a8a4a : 0xb0a060, roughness: 1 }), scale: [0.25, 0.55] },
       trash: { geo: new THREE.PlaneGeometry(1, 0.7).rotateX(-Math.PI / 2), mat: new THREE.MeshStandardMaterial({ color: 0xd8d4c8, roughness: 1, side: THREE.DoubleSide }), scale: [0.12, 0.25], flat: true },
       leaf: { geo: new THREE.CircleGeometry(1, 5).rotateX(-Math.PI / 2), mat: new THREE.MeshStandardMaterial({ color: 0x8a6a2a, roughness: 1, side: THREE.DoubleSide }), scale: [0.04, 0.07], flat: true },
       plank: { geo: new THREE.BoxGeometry(1, 0.05, 0.14), mat: new THREE.MeshStandardMaterial({ color: 0x8a6a44, roughness: 0.9 }), scale: [0.5, 1.4], flat: true },
@@ -186,7 +186,7 @@ export function buildDressing(map: MapDef, quality: 'low' | 'medium' | 'high'): 
 
   // ---------------- clouds (drifting dome)
   const cloudTex = gradientTex('cloud', map.id.length);
-  const dome = new THREE.Mesh(new THREE.SphereGeometry(900, 48, 16, 0, Math.PI * 2, 0, Math.PI * 0.42), new THREE.MeshBasicMaterial({ map: cloudTex, transparent: true, depthWrite: false, side: THREE.BackSide, fog: false, opacity: map.id === 'nuclear' ? 0.7 : 0.55 }));
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(900, 48, 16, 0, Math.PI * 2, 0, Math.PI * 0.42), new THREE.MeshBasicMaterial({ map: cloudTex, transparent: true, depthWrite: false, side: THREE.BackSide, fog: false, opacity: map.id === 'reactor' ? 0.7 : 0.55 }));
   dome.position.set(cx, -60, cz); dome.renderOrder = -1; dome.name = 'clouds'; group.add(dome);
   return { group, update: (t: number) => { cloudTex.offset.x = (t * 0.0015) % 1; } };
 }

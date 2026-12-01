@@ -71,12 +71,12 @@ for (const b of backends) {
       sb.ws.send(JSON.stringify({ t: 'party_chat', msg: 'gl hf' }));
       expect((await sa.wait((m) => m.t === 'party_chat')).msg).toBe('gl hf');
       expect((await bb.post('/api/party/start')).status).toBe(403);
-      await a.post('/api/party/settings', { mode: 'casual', maps: ['mirage'], difficulty: 2, team: 'T' });
+      await a.post('/api/party/settings', { mode: 'casual', maps: ['bazaar'], difficulty: 2, team: 'T' });
       expect((await a.post('/api/party/start')).status).toBe(200);
       const mf = await sb.wait((m) => m.t === 'match_found');
       const g = await bb.game(mf.ticket);
       const w = await g.wait((m) => m.t === 'welcome');
-      expect(w.config.mapId).toBe('mirage'); expect(w.roster.find((r: any) => r.id === w.you).team).toBe(Team.T);
+      expect(w.config.mapId).toBe('bazaar'); expect(w.roster.find((r: any) => r.id === w.you).team).toBe(Team.T);
       await g.wait((m) => m.t === 'snap');
       g.ws.close(); sa.ws.close(); sb.ws.close(); void party;
     });
@@ -85,7 +85,7 @@ for (const b of backends) {
       if (skip) return;
       const players = await Promise.all(Array.from({ length: 6 }, (_, i) => new Client(base).register(`mm${i}_` + u())));
       const socks = await Promise.all(players.map((p) => p.social()));
-      for (const p of players) expect((await p.post('/api/matchmaking/queue', { queue: '3v3', maps: ['dustline'] })).status).toBe(200);
+      for (const p of players) expect((await p.post('/api/matchmaking/queue', { queue: '3v3', maps: ['sunscar'] })).status).toBe(200);
       const found = await Promise.all(socks.map((s) => s.wait((m) => m.t === 'match_found', 8000)));
       expect(new Set(found.map((f) => f.roomId)).size).toBe(1); expect(found[0].ranked).toBe(true);
       const teams = found.map((f) => f.team); expect(teams.filter((t) => t === Team.T).length).toBe(3);
@@ -110,11 +110,11 @@ for (const b of backends) {
     it('server browser, password-protected custom rooms and leaderboards', async () => {
       if (skip) return;
       const host = await new Client(base).register('host_' + u()); const guest = await new Client(base).register('guest_' + u());
-      const r = await host.post('/api/servers', { name: 'Test <script>', password: 'hunter22', config: { mode: 'custom', mapId: 'inferno', maxRounds: 999, botDifficulty: 5 } });
+      const r = await host.post('/api/servers', { name: 'Test <script>', password: 'hunter22', config: { mode: 'custom', mapId: 'oldquarter', maxRounds: 999, botDifficulty: 5 } });
       expect(r.status).toBe(200);
       await new Promise((res) => setTimeout(res, 3500));
       const list = (await guest.get('/api/servers')).data.servers; const s = list.find((x: any) => x.id === r.data.serverId);
-      expect(s.password).toBe(true); expect(s.name).not.toContain('<'); expect(s.map).toBe('inferno');
+      expect(s.password).toBe(true); expect(s.name).not.toContain('<'); expect(s.map).toBe('oldquarter');
       expect((await guest.post(`/api/servers/${s.id}/ticket`, { password: 'nope' })).status).toBe(403);
       const t = await guest.post(`/api/servers/${s.id}/ticket`, { password: 'hunter22', team: Team.CT }); expect(t.status).toBe(200);
       const g = await guest.game(t.data.ticket); const w = await g.wait((m) => m.t === 'welcome'); expect(w.config.maxRounds).toBe(24); g.ws.close();

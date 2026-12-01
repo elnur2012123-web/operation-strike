@@ -43,7 +43,7 @@ Honest list of what is incomplete, approximate or unverified. Severity: **High**
 * **Low — Hitboxes are axis-aligned.** They do not rotate with player yaw, which is slightly generous on diagonal angles.
 * **Low — Elevators are not used by bots.** Bots path via stairs. Falling down an open shaft causes fall damage by design.
 * **Low — Bot balance varies.** Over three-match samples per map, round wins stayed within about 45–55% on four maps;
-  Inferno is slightly CT-favoured (18–22). Expert bots can feel very precise at long range.
+  Old Quarter is slightly CT-favoured (18–22). Expert bots can feel very precise at long range.
 * **Low — The first-person viewmodel uses a separate render pass.** It cannot receive world shadows.
 * **Low — Post-processing cost.** GTAO ambient occlusion and bloom are enabled on Medium/High quality. On weak GPUs,
   use the Low preset, which disables them.

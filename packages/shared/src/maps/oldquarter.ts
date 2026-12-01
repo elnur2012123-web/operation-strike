@@ -1,12 +1,12 @@
 import { MapBuilder } from './builder';
 
 /**
- * MAP 05 — INFERNO DISTRICT. Original European hill-village layout.
- * T spawn SW, CT spawn NE. B (Church Square, NW) via the long Vine Alley or the Quad/Construction from Mid.
- * A (Fountain Courtyard, E) via the covered Apartments, the Arch from Market Square, or Library (CT).
+ * MAP 05 — OLD QUARTER. Original European hill-village layout.
+ * T spawn SW, CT spawn NE. B (Chapel Square, NW) via the long Olive Lane or the Cloister/Scaffold Yard from Market Square.
+ * A (Fountain Courtyard, E) via the covered Tenements, the Arch from Market Square, or the Archive (CT).
  */
-export function buildInferno() {
-  const m = new MapBuilder('inferno', 'Inferno District', 'Sun-drenched European village. Narrow lanes, courtyards and a church square under terracotta roofs.', 48, 48, {
+export function buildOldQuarter() {
+  const m = new MapBuilder('oldquarter', 'Old Quarter', 'Sun-drenched hill village. Olive lanes, cloisters and a chapel square under terracotta roofs.', 48, 48, {
     sky: 0x7aa6d8, skyHorizon: 0xf4d8b0, fog: 0xead2b0, fogNear: 55, fogFar: 240,
     sunDir: { x: -0.6, y: 0.55, z: 0.35 }, sunColor: 0xffe0b0, sunIntensity: 3.0, hemiSky: 0xc0d4ec, hemiGround: 0xa88a68, hemiIntensity: 1.1, ambientSound: 'village',
   }, { H: 'stone', '#': 'plaster_white', M: 'brick', N: 'plaster_ochre', '=': 'plaster_white', '.': 'cobble', ',': 'stone', ';': 'dirt', '^': 'stone', w: 'brick', ceil: 'wood', lintel: 'brick', c: 'crate', C: 'crate', o: 'wood', p: 'stone' });
@@ -20,37 +20,37 @@ export function buildInferno() {
   m.rect(36, 2, 45, 13, '.').spawn('CT', 37, 6, 44, 11).callout('CT Spawn', 36, 2, 45, 13);
   // B — Church Square
   m.rect(4, 4, 15, 14, ',').site('B', 4, 4, 15, 14);
-  m.rect(7, 4, 12, 5, '2').rect(7, 6, 12, 6, '1').callout('Church Steps', 7, 4, 12, 6, 0.9);
+  m.rect(7, 4, 12, 5, '2').rect(7, 6, 12, 6, '1').callout('Chapel Steps', 7, 4, 12, 6, 0.9);
   m.cellAt(5, 9, 'C').cellAt(6, 9, 'c').cellAt(13, 8, 'C').cellAt(10, 12, 'c').cellAt(14, 13, 'o').rect(8, 10, 9, 10, 'w');
   // Vine Alley (T -> B)
-  m.rect(13, 38, 15, 41, '.').callout('Alley Entrance', 13, 38, 15, 41);
-  m.rect(14, 24, 15, 37, '.').callout('Vine Alley', 14, 24, 15, 37);
+  m.rect(13, 38, 15, 41, '.').callout('Lane Gate', 13, 38, 15, 41);
+  m.rect(14, 24, 15, 37, '.').callout('Olive Lane', 14, 24, 15, 37);
   m.cellAt(15, 30, 'o');
-  m.rect(10, 19, 15, 23, '.').callout('Alley Bend', 10, 19, 15, 23);
+  m.rect(10, 19, 15, 23, '.').callout('Lane Bend', 10, 19, 15, 23);
   m.cellAt(11, 21, 'c');
-  m.rect(10, 15, 12, 18, '.').rect(10, 15, 12, 15, 'D').callout('Church Arch', 10, 15, 12, 18);
+  m.rect(10, 15, 12, 18, '.').rect(10, 15, 12, 15, 'D').callout('Chapel Arch', 10, 15, 12, 18);
   // Mid — Market Square
   m.rect(18, 22, 28, 32, '.').callout('Market Square', 18, 22, 28, 32);
   m.cellAt(22, 26, 'C').cellAt(23, 26, 'c').cellAt(26, 30, 'c').cellAt(19, 29, 'o').rect(21, 31, 23, 31, 'w');
   m.rect(16, 30, 17, 30, 'D').callout('Market Lane', 16, 30, 17, 30);
-  m.rect(16, 38, 30, 40, '.').callout('Second Mid', 16, 38, 30, 40);
+  m.rect(16, 38, 30, 40, '.').callout('Low Street', 16, 38, 30, 40);
   m.cellAt(22, 39, 'c');
   // A — Fountain Courtyard
   m.rect(32, 24, 44, 35, ',').site('A', 32, 24, 44, 35);
   m.rect(37, 28, 38, 29, 'w').callout('Fountain', 37, 28, 38, 29);
   m.cellAt(34, 26, 'C').cellAt(42, 33, 'C').cellAt(43, 33, 'c').cellAt(41, 26, 'o').rect(33, 33, 34, 33, 'w');
   m.rect(40, 24, 44, 26, '2').rect(40, 27, 44, 27, '1').callout('Balcony', 40, 24, 44, 27, 0.9);
-  m.rect(28, 36, 31, 40, '_').rect(29, 33, 30, 35, '_').rect(29, 30, 31, 32, '_').rect(28, 30, 28, 35, '#').callout('Apartments', 28, 30, 31, 40);
+  m.rect(28, 36, 31, 40, '_').rect(29, 33, 30, 35, '_').rect(29, 30, 31, 32, '_').rect(28, 30, 28, 35, '#').callout('Tenements', 28, 30, 31, 40);
   m.rect(29, 24, 31, 27, 'D').callout('Arch', 29, 24, 31, 27);
-  m.rect(38, 14, 42, 23, '_').callout('Library', 38, 14, 42, 23);
+  m.rect(38, 14, 42, 23, '_').callout('Archive', 38, 14, 42, 23);
   // CT routes
-  m.rect(16, 4, 35, 6, '.').callout('CT Lane', 16, 4, 35, 6);
+  m.rect(16, 4, 35, 6, '.').callout('Ridge Road', 16, 4, 35, 6);
   m.cellAt(21, 5, 'c').cellAt(30, 4, 'o');
-  m.rect(24, 7, 26, 21, '.').callout('Top Mid', 24, 7, 26, 21);
+  m.rect(24, 7, 26, 21, '.').callout('Upper Street', 24, 7, 26, 21);
   m.rect(36, 10, 37, 12, '.').rect(32, 13, 37, 15, '.').callout('CT Cut', 32, 13, 37, 15);
   m.rect(31, 13, 31, 23, '.');
-  m.rect(16, 12, 22, 14, ';').callout('Construction', 16, 12, 22, 14);
-  m.rect(19, 15, 22, 21, '.').callout('Quad', 19, 15, 22, 21);
+  m.rect(16, 12, 22, 14, ';').callout('Scaffold Yard', 16, 12, 22, 14);
+  m.rect(19, 15, 22, 21, '.').callout('Cloister', 19, 15, 22, 21);
   m.cellAt(20, 13, 'C').cellAt(21, 18, 'c');
 
   // decor

@@ -113,7 +113,7 @@ export class Renderer {
     const decor = buildDecor(map, settings.quality === 'low' ? 2 : settings.quality === 'medium' ? 6 : 12);
     g.add(decor.group);
     const dressing = buildDressing(map, settings.quality); g.add(dressing.group); this.dressingUpdate = dressing.update;
-    const tints: Record<string, [number, number, number]> = { dustline: [1.04, 1.0, 0.93], mirage: [1.02, 1.0, 0.97], nuclear: [0.96, 1.0, 1.04], vertical: [0.98, 1.0, 1.03], inferno: [1.05, 1.0, 0.92] };
+    const tints: Record<string, [number, number, number]> = { sunscar: [1.04, 1.0, 0.93], bazaar: [1.02, 1.0, 0.97], reactor: [0.96, 1.0, 1.04], skyframe: [0.98, 1.0, 1.03], oldquarter: [1.05, 1.0, 0.92] };
     this.gradeTint.set(...(tints[map.id] ?? [1, 1, 1]));
     const sunDir = new THREE.Vector3(th.sunDir.x, th.sunDir.y, th.sunDir.z).normalize();
     // physically based sky + image-based lighting captured from it
@@ -200,7 +200,7 @@ export class Renderer {
 }
 
 /** Exposure calibrated per map so average screen luminance lands in a balanced mid range. */
-const MAP_EXPOSURE: Record<string, number> = { dustline: 0.6, mirage: 0.6, nuclear: 0.68, vertical: 0.82, inferno: 0.66 };
+const MAP_EXPOSURE: Record<string, number> = { sunscar: 0.6, bazaar: 0.6, reactor: 0.68, skyframe: 0.82, oldquarter: 0.66 };
 
 const GRADE_SHADER = {
   uniforms: { tDiffuse: { value: null }, tint: { value: new THREE.Vector3(1, 1, 1) }, saturation: { value: 1 }, contrast: { value: 1 }, vignette: { value: 0.5 } },

@@ -35,13 +35,13 @@ export class App {
   menuEl: HTMLElement | null = null;
   private menuLoop = true;
   thumbs: Record<string, string> = {};
-  play = { mode: 'competitive' as GameMode, maps: new Set<string>(['dustline']), difficulty: 3 as BotDifficulty, team: Team.CT as Team, online: false, rounds: 24, friendlyFire: true, password: '', practiceBots: 3 };
+  play = { mode: 'competitive' as GameMode, maps: new Set<string>(['sunscar']), difficulty: 3 as BotDifficulty, team: Team.CT as Team, online: false, rounds: 24, friendlyFire: true, password: '', practiceBots: 3 };
   social: SocialPanel | null = null;
 
   constructor() {
     this.renderer = new Renderer(document.getElementById('gl') as HTMLCanvasElement);
     audio.volumes = settings.volume;
-    this.renderer.loadMap(getMap('dustline'));
+    this.renderer.loadMap(getMap('sunscar'));
     const noBg = new URLSearchParams(location.search).has('nobg'); // static menu background for low-end machines / automated tests
     let frames = 0;
     const loop = () => { if (this.menuLoop) { if (!noBg || frames++ < 2) { this.renderer.flythrough(1 / 60); this.renderer.render(false); } requestAnimationFrame(loop); } };
@@ -120,7 +120,7 @@ export class App {
           h('button', { class: 'btn', onclick: () => { this.play.mode = 'practice'; this.showMenu('play'); } }, 'Practice Range'),
           h('button', { class: 'btn', onclick: () => this.showMenu('inventory') }, 'Inventory'))),
       h('div', { class: 'side' },
-        h('div', { class: 'card' }, h('h3', {}, 'SEASON 1 · FIRST STRIKE'), h('div', { class: 'news', html: '<b>Five maps. One objective.</b>Dustline, Mirage City, Nuclear Facility, Vertical and Inferno District are live in all modes.<br><br><b>Ranked 5v5 & 3v3</b>Separate ratings and leaderboards. Climb from Recruit to Legend.<br><br><b>Free rewards only</b>Every case key is earned through play — never sold.' })),
+        h('div', { class: 'card' }, h('h3', {}, 'SEASON 1 · FIRST STRIKE'), h('div', { class: 'news', html: '<b>Five maps. One objective.</b>Sunscar, Bazaar, Reactor, Skyframe and Old Quarter are live in all modes.<br><br><b>Ranked 5v5 & 3v3</b>Separate ratings and leaderboards. Climb from Recruit to Legend.<br><br><b>Free rewards only</b>Every case key is earned through play — never sold.' })),
         h('div', { class: 'card' }, h('h3', {}, 'DAILY CHALLENGES'), h('div', { class: 'news', id: 'home-challenges', html: session.user ? 'Loading…' : 'Sign in to track daily challenges and weekly missions.' })))));
     if (session.user) api.get('/api/progression/challenges').then((r: any) => { const el = document.getElementById('home-challenges'); if (el) el.innerHTML = r.challenges.map((ch: any) => `<b>${esc(ch.title)}</b>${ch.progress}/${ch.goal} · +${ch.xp} XP${ch.done ? ' ✔' : ''}<br>`).join('<br>'); }).catch(() => {});
   }

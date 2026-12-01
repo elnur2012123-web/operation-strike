@@ -49,7 +49,7 @@ const FINISH_NAMES: Record<FinishStyle, { names: string[]; colors: [string, stri
   galaxy: { names: ['Nebula', 'Event Horizon'], colors: [P('#0a0418', '#6a2ad4', '#ff8af0'), P('#02040a', '#1a3a8a', '#ffd08a')] },
   sakura: { names: ['Sakura Bloom', 'Petal Storm'], colors: [P('#2a1a22', '#ff9ac8', '#fff0f6'), P('#f0e0e8', '#d84a8a', '#3a1a28')] },
   urban: { names: ['Urban Masked', 'Concrete Jungle'], colors: [P('#6a6e72', '#3a3e42', '#9aa0a6'), P('#5a5a5a', '#8a8a8a', '#2a2a2a')] },
-  desert: { names: ['Sand Dune', 'Mirage Haze'], colors: [P('#c8a670', '#8a6a3a', '#e8d4a8'), P('#d8b888', '#a07850', '#f0e0c0')] },
+  desert: { names: ['Sand Dune', 'Desert Haze'], colors: [P('#c8a670', '#8a6a3a', '#e8d4a8'), P('#d8b888', '#a07850', '#f0e0c0')] },
   lava: { names: ['Magma Core', 'Hellfire'], colors: [P('#1a0602', '#ff4a00', '#ffd000'), P('#0a0000', '#c01000', '#ff8a00')] },
   toxic: { names: ['Biohazard', 'Acid Rain'], colors: [P('#1a2a0a', '#9aff00', '#ffe600'), P('#0a1a0a', '#40ff40', '#202020')] },
   ocean: { names: ['Deep Tide', 'Coral Reef'], colors: [P('#021a2a', '#0a6aa8', '#4ae0e0'), P('#0a2a3a', '#ff7a5a', '#4ac8c8')] },

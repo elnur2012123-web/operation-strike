@@ -80,7 +80,7 @@ export class Social {
   async createParty(accountId: string) {
     const existing = await this.partyOf(accountId); if (existing) return this.partyView(existing);
     const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; const code = Array.from({ length: 6 }, () => alphabet[randomInt(0, alphabet.length)]).join('');
-    const p: Party = { id: randomUUID(), code, leader: accountId, members: [accountId], settings: { mode: 'competitive', maps: ['dustline'], difficulty: 3, team: 'CT' }, createdAt: Date.now() };
+    const p: Party = { id: randomUUID(), code, leader: accountId, members: [accountId], settings: { mode: 'competitive', maps: ['sunscar'], difficulty: 3, team: 'CT' }, createdAt: Date.now() };
     await this.saveParty(p); return this.partyView(p);
   }
   async invite(accountId: string, friendId: unknown) {

@@ -88,8 +88,8 @@ export async function startServer(o: ServerOptions = {}) {
   api.post('/api/party/chat', async (c) => social.partyChat(me(c), c.body.msg));
   api.post('/api/party/start', async (c) => {
     const p = await social.partyOf(me(c)); if (!p || p.leader !== me(c)) throw new HttpError(403, 'Only the party leader can start');
-    const s = p.settings; const map = s.maps[Math.floor(Math.random() * s.maps.length)] ?? 'dustline';
-    const config = modePreset(s.mode as any, MAP_IDS().includes(map) ? map : 'dustline', { botDifficulty: s.difficulty as BotDifficulty });
+    const s = p.settings; const map = s.maps[Math.floor(Math.random() * s.maps.length)] ?? 'sunscar';
+    const config = modePreset(s.mode as any, MAP_IDS().includes(map) ? map : 'sunscar', { botDifficulty: s.difficulty as BotDifficulty });
     const accs = await store.getAccounts(p.members); const team = s.team === 'T' ? Team.T : Team.CT;
     const roster = await Promise.all(p.members.map(async (m, i) => ({ accountId: m, name: accs.find((a) => a.id === m)!.username, team: config.mode === 'deathmatch' ? (i % 2 ? Team.CT : Team.T) : team, cosmetics: await inventory.cosmeticsFor(m, s.team) })));
     const room = games.create({ name: `${accs.find((a) => a.id === p.leader)!.username}'s party`, config, publicListing: false, ranked: false, queue: null, roster });

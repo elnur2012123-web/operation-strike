@@ -14,7 +14,7 @@ Last updated: 2026-12-01. Legend: ✅ implemented and verified by automated test
 ## Phase 1 — Foundation ✅
 Environment inspected (no UE5/GPU; see ARCHITECTURE §1) · monorepo · shared simulation core · CS-style
 movement (accel/friction, air-strafe, crouch, walk, jump, stairs, fall damage) · camera, input, rebindable
-keys · weapon framework · first map (Dustline).
+keys · weapon framework · first map (Sunscar).
 
 ## Phase 2 — Gameplay ✅
 Hitscan with seeded spread, learnable recoil patterns, movement/jump inaccuracy, wall penetration, armor and
@@ -31,8 +31,7 @@ executes, CT site setups, rotations, coordinated retakes, radio callouts) · pla
 physics-solved utility throws · difficulty separation verified (Expert vs Beginner 7–1 rounds, 37–0 kills).
 
 ## Phase 4 — Maps ✅
-Dustline, Mirage City, Nuclear Facility (stacked sites), Vertical (3 floors, elevator, atrium), Inferno
-District. Each has two bombsites, multiple routes, spawns, buy zones, callouts, a radar generated from the
+Sunscar, Bazaar, Reactor (stacked sites), Skyframe (3 floors, elevator, atrium), Old Quarter. Each has two bombsites, multiple routes, spawns, buy zones, callouts, a radar generated from the
 map grid, nav connectivity tests, ambient soundscape, decor and showcase cameras. Balance tuned using bot
 statistics (see KNOWN_ISSUES).
 

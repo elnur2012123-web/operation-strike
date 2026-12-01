@@ -5,6 +5,10 @@ full utility, five bot difficulty levels, an authoritative dedicated server, ski
 and parties, voice chat, progression, and an extensive purely-cosmetic inventory (skins, knives, charms,
 stickers, cases — every key earned for free).
 
+**▶ Play in your browser:** https://elnur2012123-web.github.io/operation-strike/ (offline mode: every mode
+against bots, no install). Online features (accounts, ranked matchmaking, friends, inventory) need the server
+from the "Full online stack" section below.
+
 > Engine note: the brief preferred Unreal Engine 5, which was not available in the build environment.
 > The game is a real-time 3D FPS built on Three.js/WebGL2 with a Node.js authoritative server.
 > See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the reasoning and the porting path.
@@ -48,6 +52,20 @@ DATABASE_URL=postgres://user:pass@localhost:5432/strike REDIS_URL=redis://localh
 
 The server applies database migrations automatically and serves the built client from `packages/client/dist`
 on the same port (default 8080).
+
+### Docker (server + PostgreSQL + Redis)
+
+```bash
+SERVER_SECRET=$(openssl rand -hex 32) docker compose up --build
+```
+
+Then open http://localhost:8080. To host it publicly, deploy the same `Dockerfile` to any container host that
+offers PostgreSQL and Redis (for example Render, Railway or Fly.io), and set `DATABASE_URL`, `REDIS_URL` and
+`SERVER_SECRET`. The game uses WebSockets, so the host must allow them.
+
+### Deployment of the browser build
+
+Every push to `main` runs `.github/workflows/pages.yml`: typecheck → tests → build → deploy to GitHub Pages.
 
 ### Environment variables
 

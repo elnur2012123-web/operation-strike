@@ -37,7 +37,7 @@ describe('movement', () => {
 });
 
 describe('weapons & damage', () => {
-  const sim = () => { const s = new MatchSim(modePreset('custom', 'dustline', { seed: 1, friendlyFire: false })); const a = s.addPlayer('A', { team: Team.T }); const b = s.addPlayer('B', { team: Team.CT }); s.start(); s.phase = 'live'; return { s, a, b }; };
+  const sim = () => { const s = new MatchSim(modePreset('custom', 'sunscar', { seed: 1, friendlyFire: false })); const a = s.addPlayer('A', { team: Team.T }); const b = s.addPlayer('B', { team: Team.CT }); s.start(); s.phase = 'live'; return { s, a, b }; };
   it('every gun has sane stats and a full recoil pattern', () => {
     for (const w of Object.values(WEAPONS)) {
       if (w.slot !== 'primary' && w.slot !== 'secondary') continue;
@@ -84,7 +84,7 @@ describe('weapons & damage', () => {
 
 describe('rules & economy', () => {
   it('buying validates team, money and buy zone', () => {
-    const s = new MatchSim(modePreset('competitive', 'dustline', { seed: 3 }));
+    const s = new MatchSim(modePreset('competitive', 'sunscar', { seed: 3 }));
     const t = s.addPlayer('T', { team: Team.T }); const ct = s.addPlayer('CT', { team: Team.CT }); s.start();
     expect(s.buy(t.id, 'cr4')).toMatch(/team/i);
     expect(s.buy(t.id, 'av47')).toMatch(/funds/i);
@@ -93,7 +93,7 @@ describe('rules & economy', () => {
     expect(s.buy(ct.id, 'p25')).toMatch(/cannot buy/i);
   });
   it('elimination ends the round and pays win/loss money', () => {
-    const s = new MatchSim(modePreset('competitive', 'dustline', { seed: 4, freezeTime: 1 }));
+    const s = new MatchSim(modePreset('competitive', 'sunscar', { seed: 4, freezeTime: 1 }));
     const t = s.addPlayer('T', { team: Team.T }); const ct = s.addPlayer('CT', { team: Team.CT }); s.start();
     for (let i = 0; i < 70; i++) s.step();
     expect(s.phase).toBe('live');
@@ -102,7 +102,7 @@ describe('rules & economy', () => {
     expect(ct.money).toBe(800 + 300 + 3250); expect(t.money).toBe(800 + 1400);
   });
   it('bomb can be planted and defused', () => {
-    const s = new MatchSim(modePreset('competitive', 'dustline', { seed: 5, freezeTime: 0 }));
+    const s = new MatchSim(modePreset('competitive', 'sunscar', { seed: 5, freezeTime: 0 }));
     const t = s.addPlayer('T', { team: Team.T }); const ct = s.addPlayer('CT', { team: Team.CT }); s.start(); s.step();
     expect(t.hasBomb).toBe(true);
     const site = s.map.bombsites.A; const c = { x: (site.min.x + site.max.x) / 2, y: 0.02, z: (site.min.z + site.max.z) / 2 };
@@ -115,7 +115,7 @@ describe('rules & economy', () => {
     expect(s.bomb.state).toBe('defused'); expect(s.score[Team.CT]).toBe(1);
   });
   it('rejects malformed and excessive commands (speed-hack protection)', () => {
-    const s = new MatchSim(modePreset('custom', 'dustline', { seed: 6 })); const p = s.addPlayer('X', { team: Team.T }); s.start();
+    const s = new MatchSim(modePreset('custom', 'sunscar', { seed: 6 })); const p = s.addPlayer('X', { team: Team.T }); s.start();
     s.queueCmds(p.id, Array.from({ length: 50 }, (_, i) => ({ seq: i + 1, buttons: 0, yaw: 0, pitch: 9, slot: 0 })));
     expect(p.cmdQueue.length).toBe(8); expect(p.ac.cmdOverflow).toBe(42); expect(Math.abs(p.cmdQueue[0].pitch)).toBeLessThan(1.6);
     s.queueCmds(p.id, [{ seq: NaN, buttons: 0, yaw: 0, pitch: 0, slot: 0 } as any, { seq: 100, buttons: 0, yaw: Infinity, pitch: 0, slot: 0 }]);
@@ -123,13 +123,13 @@ describe('rules & economy', () => {
   });
   it('smoke volumes block sight lines', () => {
     expect(segmentSphereLength({ x: -10, y: 0, z: 0 }, { x: 10, y: 0, z: 0 }, { x: 0, y: 0, z: 0 }, 3)).toBeCloseTo(6, 5);
-    const s = new MatchSim(modePreset('custom', 'dustline', { seed: 7 }));
+    const s = new MatchSim(modePreset('custom', 'sunscar', { seed: 7 }));
     s.smokes.push({ id: 1, pos: { x: 0, y: 1, z: 0 }, start: -5, end: 100, radius: 3.6 });
     expect(s.smokeBlocked({ x: -10, y: 1, z: 0 }, { x: 10, y: 1, z: 0 })).toBe(true);
     expect(s.smokeBlocked({ x: -10, y: 1, z: 10 }, { x: 10, y: 1, z: 10 })).toBe(false);
   });
   it('server-side visibility culling hides enemies behind walls', () => {
-    const s = new MatchSim(modePreset('custom', 'dustline', { seed: 8 }));
+    const s = new MatchSim(modePreset('custom', 'sunscar', { seed: 8 }));
     const a = s.addPlayer('A', { team: Team.CT }); const b = s.addPlayer('B', { team: Team.T }); s.start();
     a.move.pos = { ...s.map.spawns.CT[0] }; b.move.pos = { ...s.map.spawns.T[0] };
     expect(s.visibleTo(a, b)).toBe(false);
@@ -157,7 +157,7 @@ describe('maps & navigation', () => {
 
 describe('bots', () => {
   it('play a complete competitive match to a winner without errors', () => {
-    const s = new MatchSim(modePreset('competitive', 'dustline', { seed: 11, maxRounds: 6, overtime: false, botDifficulty: 4 }));
+    const s = new MatchSim(modePreset('competitive', 'sunscar', { seed: 11, maxRounds: 6, overtime: false, botDifficulty: 4 }));
     s.botFactory = (sim, p) => new Bot(sim, p); s.fillBots(BOT_NAMES); s.start();
     let kills = 0, plants = 0;
     for (let i = 0; i < 64 * 60 * 20 && s.phase !== 'ended'; i++) { s.step(); for (const e of s.takeEvents()) { if (e.e === 'kill') kills++; if (e.e === 'bomb' && e.what === 'planted') plants++; } }
@@ -165,7 +165,7 @@ describe('bots', () => {
     void plants;
   });
   it('higher difficulty beats lower difficulty', () => {
-    const s = new MatchSim(modePreset('competitive', 'dustline', { seed: 12, maxRounds: 8, overtime: false }));
+    const s = new MatchSim(modePreset('competitive', 'sunscar', { seed: 12, maxRounds: 8, overtime: false }));
     s.botFactory = (sim, p) => new Bot(sim, p);
     for (let i = 0; i < 5; i++) { s.addPlayer('Hi' + i, { team: Team.T, bot: true, difficulty: 5 }); s.addPlayer('Lo' + i, { team: Team.CT, bot: true, difficulty: 1 }); }
     s.start(); while (s.phase !== 'ended') s.step();

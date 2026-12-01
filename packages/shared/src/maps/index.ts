@@ -1,19 +1,19 @@
 import { MapDef } from './builder';
-import { buildDustline } from './dustline';
-import { buildMirage } from './mirage';
-import { buildNuclear } from './nuclear';
-import { buildVertical } from './vertical';
-import { buildInferno } from './inferno';
+import { buildSunscar } from './sunscar';
+import { buildBazaar } from './bazaar';
+import { buildReactor } from './reactor';
+import { buildSkyframe } from './skyframe';
+import { buildOldQuarter } from './oldquarter';
 
 export * from './builder';
 
 type MapFactory = () => MapDef;
 const FACTORIES: Record<string, MapFactory> = {
-  dustline: buildDustline,
-  mirage: buildMirage,
-  nuclear: buildNuclear,
-  vertical: buildVertical,
-  inferno: buildInferno,
+  sunscar: buildSunscar,
+  bazaar: buildBazaar,
+  reactor: buildReactor,
+  skyframe: buildSkyframe,
+  oldquarter: buildOldQuarter,
 };
 const cache = new Map<string, MapDef>();
 

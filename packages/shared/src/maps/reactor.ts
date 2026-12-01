@@ -1,13 +1,13 @@
 import { MapBuilder } from './builder';
 
 /**
- * MAP 03 — NUCLEAR FACILITY. Two-story reactor building: B (Lower Reactor) lies directly under A (Upper).
- * Routes: Lobby stairs (Main) and the Ramp room lead up to A; Secret (west) and Ramp doors lead to B;
- * CTs drop in via the exterior Heaven catwalk (A) or the Lower Tunnel (B). Outdoor yard with containers.
+ * MAP 03 — REACTOR. Two-story reactor building: B (Lower Reactor) lies directly under A (Upper).
+ * Routes: Atrium stairs (Control Hall) and the Loading Bay lead up to A; the Service Path (west) and bay doors lead to B;
+ * CTs arrive via the exterior Gantry (A) or the Coolant Tunnel (B). Outdoor yard with containers.
  */
-export function buildNuclear() {
+export function buildReactor() {
   const L = 4.4;
-  const m = new MapBuilder('nuclear', 'Nuclear Facility', 'Industrial reactor complex. Stacked bombsites, metal catwalks and a dangerous yard.', 48, 48, {
+  const m = new MapBuilder('reactor', 'Reactor', 'Industrial reactor complex. Stacked bombsites, a steel gantry and a dangerous container yard.', 48, 48, {
     sky: 0x8a9aa8, skyHorizon: 0xc8ccd0, fog: 0xb8bcc0, fogNear: 50, fogFar: 230,
     sunDir: { x: -0.3, y: 0.7, z: 0.55 }, sunColor: 0xf0f2ff, sunIntensity: 2.4, hemiSky: 0xb8c4d0, hemiGround: 0x5a5e62, hemiIntensity: 1.1, ambientSound: 'industrial',
   }, { H: 'concrete_dark', '#': 'concrete', M: 'metal', N: 'concrete_dark', O: 'metal_rust', '=': 'metal', '.': 'asphalt', ',': 'tile_floor', ';': 'concrete', '^': 'metal', w: 'hazard', c: 'crate', C: 'metal_rust', o: 'metal_rust', g: 'metal_grate', ceil: 'concrete', lintel: 'metal' }, 2, L);
@@ -21,45 +21,45 @@ export function buildNuclear() {
   for (const [c, r] of [[22, 37], [23, 37], [33, 40], [40, 42], [41, 42], [14, 43], [28, 37]] as const) m.cellAt(c, r, 'C');
   for (const [c, r] of [[24, 44], [35, 44], [43, 37], [20, 43]] as const) m.cellAt(c, r, 'o');
   m.rect(2, 33, 45, 34, '.');
-  // Secret passage (west, outdoor) to B
-  m.rect(5, 12, 9, 32, '.').callout('Secret', 5, 12, 9, 32);
+  // Service path (west, outdoor) to B
+  m.rect(5, 12, 9, 32, '.').callout('Service Path', 5, 12, 9, 32);
   m.cellAt(7, 20, 'C').cellAt(6, 26, 'o');
   // CT spawn (north-east outdoor)
   m.rect(32, 2, 46, 8, ';').spawn('CT', 34, 3, 44, 6).callout('CT Spawn', 32, 2, 46, 8);
-  m.rect(41, 9, 46, 30, '.').callout('Outside', 41, 9, 46, 30);
+  m.rect(41, 9, 46, 30, '.').callout('Perimeter', 41, 9, 46, 30);
   m.cellAt(43, 15, 'C').cellAt(44, 22, 'C').cellAt(42, 27, 'o');
   m.rect(41, 31, 46, 34, '.');
 
   // ---------------- reactor building (layer 0 = lower floor)
   // footprint already walls ('#'); carve rooms
-  m.rect(16, 26, 26, 31, ',').callout('Lobby', 16, 26, 26, 31);
+  m.rect(16, 26, 26, 31, ',').callout('Atrium', 16, 26, 26, 31);
   m.rect(19, 32, 21, 32, 'D');                                        // lobby doors from yard
   m.rect(14, 26, 15, 27, 'D');
-  m.rect(10, 26, 13, 27, '.');                                       // lobby west door to Secret
+  m.rect(10, 26, 13, 27, '.');                                       // atrium west door to the service path
   m.stairs(16, 29, 24, 30, 'E', 1);                                  // Main stairs up to A
   m.rect(18, 13, 34, 21, ',').site('B', 18, 13, 34, 21).callout('Lower Reactor', 18, 13, 34, 21);
   m.cellAt(22, 16, 'C').cellAt(23, 16, 'C').cellAt(29, 18, 'C').cellAt(26, 14, 'o').cellAt(31, 15, 'c').rect(20, 19, 21, 19, 'w');
-  m.rect(10, 16, 17, 17, 'D').callout('Secret Door', 10, 16, 17, 17);   // Secret -> B west door
-  m.rect(30, 23, 38, 31, ';').callout('Ramp Room', 30, 23, 38, 31);
+  m.rect(10, 16, 17, 17, 'D').callout('Service Door', 10, 16, 17, 17);   // Service path -> B west door
+  m.rect(30, 23, 38, 31, ';').callout('Loading Bay', 30, 23, 38, 31);
   m.stairs(33, 23, 34, 31, 'N', 1);                                  // ramp up to Upper
   m.cellAt(31, 27, 'C').cellAt(37, 25, 'c').cellAt(36, 30, 'o');
   m.rect(31, 22, 32, 22, 'D');                                       // ramp room -> B door
   m.rect(36, 32, 37, 32, 'D');                                       // ramp room doors from yard
-  m.rect(35, 13, 40, 15, '_').callout('Lower Tunnel', 35, 13, 40, 15); // CT -> B
-  // Heaven stairs (outdoor, along the building's north face, rising west from CT spawn)
+  m.rect(35, 13, 40, 15, '_').callout('Coolant Tunnel', 35, 13, 40, 15); // CT -> B
+  // Gantry stairs (outdoor, along the building's north face, rising west from CT spawn)
   m.stairs(32, 9, 40, 10, 'W', 1);
 
   // ---------------- upper floor (layer 1, base 4.4)
   m.rect(14, 10, 40, 32, '#', U);
   m.rect(18, 12, 30, 22, ',', U).site('A', 18, 12, 30, 22, L).callout('Upper Reactor', 18, 12, 30, 22, L);
-  m.rect(16, 23, 30, 28, '.', U).callout('Main', 16, 23, 30, 28, L);
+  m.rect(16, 23, 30, 28, '.', U).callout('Control Hall', 16, 23, 30, 28, L);
   m.rect(16, 29, 25, 30, ' ', U);                                    // stairwell opening above main stairs
   m.rect(25, 29, 27, 30, '.', U);
-  m.rect(31, 16, 36, 22, '.', U).callout('Ramp Top', 31, 16, 36, 22, L);
+  m.rect(31, 16, 36, 22, '.', U).callout('Bay Landing', 31, 16, 36, 22, L);
   m.rect(33, 23, 34, 31, ' ', U);                                    // ramp opening
   m.rect(31, 23, 32, 23, '.', U);
   m.rect(19, 15, 20, 15, 'C', U).rect(26, 18, 27, 18, 'C', U).cellAt(23, 21, 'c', U).cellAt(28, 13, 'o', U).rect(22, 13, 24, 13, 'w', U);
-  m.rect(18, 9, 31, 11, 'g', U).callout('Heaven', 18, 9, 31, 11, L);      // catwalk
+  m.rect(18, 9, 31, 11, 'g', U).callout('Gantry', 18, 9, 31, 11, L);      // catwalk
   m.capWalls(0, U);
   // keep stair/ramp/heaven openings open after capping
   m.rect(16, 29, 24, 30, ' ', U).rect(33, 23, 34, 31, ' ', U).rect(32, 9, 40, 10, ' ', U);
