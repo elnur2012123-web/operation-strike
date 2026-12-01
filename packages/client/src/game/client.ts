@@ -107,6 +107,7 @@ export class GameClient {
         for (const r of m.roster) this.roster.set(r.id, r);
         this.renderer.loadMap(this.map); this.hud.setMap(this.map);
         this.renderer.viewmodel.knifeStyle = this.roster.get(this.me)?.cos?.knife ?? 'classic';
+        this.renderer.viewmodel.setTeam(this.roster.get(this.me)?.team === Team.CT);
         this.renderer.viewmodel.setSkinResolver((id) => { const cos = this.roster.get(this.me)?.cos; const skin = id === 'knife' ? cos?.knifeSkin : cos?.skins?.[id]; return skin ? cosmeticMaterial(skin) : undefined; });
         audio.startAmbient(this.map.theme.ambientSound);
         if (this.config.mode === 'practice') { this.hud.renderPractice((a, arg) => this.transport.send({ t: 'practice', action: a, arg })); this.hud.practice.classList.remove('hidden'); this.transport.send({ t: 'practice', action: 'botBehavior', arg: 'static' }); }
@@ -486,7 +487,7 @@ export class GameClient {
         wm.root.userData.muzzle = wm.muzzle; m.weaponSlot.add(wm.root); m.weaponId = ps.w;
       }
       const fireT = ((m as any).fireT ?? 0); (m as any).fireT = Math.max(0, fireT - dt * 10);
-      posePlayer(m, dt, Math.hypot(ps.vx, ps.vz), ps.d, ps.pi, !!ps.a, fireT);
+      posePlayer(m, dt, ps.vx, ps.vz, ps.y, ps.d, ps.pi, !!ps.a, fireT);
       if (m.nameTag) m.nameTag.visible = !!ps.a;
     }
     for (const [id, m] of this.models) if (!seen.has(id)) { this.renderer.dynamic.remove(m.root); this.models.delete(id); }

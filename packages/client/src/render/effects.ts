@@ -22,6 +22,7 @@ export class Effects {
   private smokeTex = radialSprite('rgba(220,222,225,1)', 'rgba(200,202,205,0)', 128, true);
   private fireTex = radialSprite('rgba(255,230,140,1)', 'rgba(255,80,0,0)', 64);
   private flashTex = radialSprite('rgba(255,250,220,1)', 'rgba(255,180,60,0)', 64);
+  private starTex = starSprite();
   private decalMat = new THREE.MeshBasicMaterial({ map: radialSprite('rgba(10,10,10,0.95)', 'rgba(20,20,20,0)', 32), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 });
   private casingGeo = new THREE.CylinderGeometry(0.005, 0.005, 0.022, 6);
   private casingMat = new THREE.MeshStandardMaterial({ color: 0xc9a040, metalness: 0.9, roughness: 0.3 });
@@ -53,6 +54,7 @@ export class Effects {
 
   muzzleFlash(p: THREE.Vector3, dir: THREE.Vector3, silenced: boolean) {
     if (!silenced) {
+      this.spawn(p.clone(), dir.clone().multiplyScalar(2), 0xffd890, 0.32, 0.05, { additive: true, tex: this.starTex, grow: 1.3 });
       this.spawn(p.clone(), dir.clone().multiplyScalar(2), 0xffcf6a, 0.22, 0.045, { additive: true, tex: this.flashTex, grow: 1.5 });
       this.spawn(p.clone().addScaledVector(dir, 0.08), dir.clone().multiplyScalar(3), 0xffe7a0, 0.14, 0.035, { additive: true, tex: this.flashTex });
       this.flashLight.position.copy(p); this.flashLight.intensity = 6; this.flashLife = 0.05;
@@ -168,4 +170,11 @@ export class Effects {
   }
 }
 
+function starSprite(): THREE.CanvasTexture {
+  const S = 128; const c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d')!;
+  g.translate(S / 2, S / 2); g.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 7; i++) { g.rotate((Math.PI * 2) / 7 + Math.random() * 0.3); const len = S * (0.3 + Math.random() * 0.2); const gr = g.createLinearGradient(0, 0, len, 0); gr.addColorStop(0, 'rgba(255,240,200,1)'); gr.addColorStop(1, 'rgba(255,150,40,0)'); g.fillStyle = gr; g.beginPath(); g.moveTo(0, -4); g.lineTo(len, 0); g.lineTo(0, 4); g.fill(); }
+  const rg = g.createRadialGradient(0, 0, 0, 0, 0, S * 0.22); rg.addColorStop(0, 'rgba(255,255,240,1)'); rg.addColorStop(1, 'rgba(255,170,60,0)'); g.fillStyle = rg; g.fillRect(-S / 2, -S / 2, S, S);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
 function rand3(s: number) { return new THREE.Vector3((Math.random() - 0.5) * 2 * s, (Math.random() - 0.5) * 2 * s, (Math.random() - 0.5) * 2 * s); }

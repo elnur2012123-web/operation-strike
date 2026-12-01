@@ -9,7 +9,7 @@ compiled, run and automatically tested end-to-end here:
 
 | Layer | Technology |
 |---|---|
-| Rendering | Three.js r170, WebGL2, PBR (`MeshStandardMaterial`), PCF soft shadows, ACES tone mapping, PMREM image-based lighting |
+| Rendering | Three.js r170, WebGL2, PBR materials with procedural normal maps, PCF soft shadows, physical sky + image-based lighting, GTAO ambient occlusion, bloom, ACES tone mapping, FXAA |
 | Client | TypeScript, Vite, procedural assets (textures, models, animations, audio) |
 | Simulation | Engine-agnostic TypeScript module shared by server, client prediction and offline play |
 | Dedicated server | Node.js 22, `ws` WebSockets, authoritative 64-tick simulation |

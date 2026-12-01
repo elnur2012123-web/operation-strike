@@ -7,14 +7,16 @@ Honest list of what is incomplete, approximate or unverified. Severity: **High**
 * **High — Not Unreal Engine 5.** UE5, Nanite and Lumen were unavailable in the build environment (no engine, no
   GPU). The game uses Three.js/WebGL2: no global illumination or virtualized geometry. Lighting is
   sun + hemisphere + image-based lighting + shadow maps + baked contact darkening.
-* **High — All art and audio is procedural.** No external assets could be produced or licensed here. Models are
-  built from parametric primitives; textures and skins are painted from noise and patterns; sounds are
-  synthesized. They are original and readable, but not AAA-quality hand-authored assets.
+* **High — All art and audio is procedural.** No external assets could be produced or licensed here. Weapons are
+  extruded from detailed side profiles with bevels, soldiers are assembled from rounded parts and animated with
+  IK, textures are painted procedurally with derived normal maps, and sounds are synthesized. They are original
+  and readable, but not sculpted or scanned AAA assets.
 * **Med — Maps are block-based.** Five maps are built from a 2 m grid DSL: there are stairs but no ramps, no curved
   geometry, and decor is limited to lamps, awnings, trees, pipes, windows and skyline. Layouts are tuned by
   bot statistics, not by human playtests.
-* **Med — Animations are procedural.** Viewmodel equip, fire, reload, inspect and knife animations, plus third-person
-  walking and crouching, use tweened transforms, not skeletal rigs. Players fall over on death (no ragdoll).
+* **Med — Animations are procedural.** Viewmodel equip, fire, reload, inspect and knife animations use tweened
+  transforms. Arms and legs (first and third person) use analytic two-bone IK with a velocity-driven gait, not
+  motion-captured skeletal animation. Players fall over on death (no ragdoll).
   Knife styles share one stat set and differ in blade shape; the inspect animation is the same for every style.
 
 ## Networking / backend
@@ -43,6 +45,8 @@ Honest list of what is incomplete, approximate or unverified. Severity: **High**
 * **Low — Bot balance varies.** Over three-match samples per map, round wins stayed within about 45–55% on four maps;
   Inferno is slightly CT-favoured (18–22). Expert bots can feel very precise at long range.
 * **Low — The first-person viewmodel uses a separate render pass.** It cannot receive world shadows.
+* **Low — Post-processing cost.** GTAO ambient occlusion and bloom are enabled on Medium/High quality. On weak GPUs,
+  use the Low preset, which disables them.
 
 ## Testing environment caveats
 * Browser tests use SwiftShader (CPU rendering) at about 1–5 FPS. Visuals and flow are verified, but real-GPU

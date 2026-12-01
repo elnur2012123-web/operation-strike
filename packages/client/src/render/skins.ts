@@ -61,7 +61,7 @@ export function cosmeticMaterial(key: string): THREE.MeshStandardMaterial | unde
   const v = parseVisualKey(key); const def = CATALOG[v.defId] as any;
   if (!def || (def.kind !== 'skin' && def.kind !== 'knife')) return undefined;
   const canvas = paintFinish(def.finish, def.colors, v.seed, v.wear);
-  const tex = new THREE.CanvasTexture(canvas); tex.colorSpace = THREE.SRGBColorSpace; tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(1, 1);
+  const tex = new THREE.CanvasTexture(canvas); tex.colorSpace = THREE.SRGBColorSpace; tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(5, 5);
   const metallic = ['gold', 'damascus', 'fade', 'holo', 'vanilla', 'ice'].includes(def.finish);
   m = new THREE.MeshStandardMaterial({ map: tex, metalness: metallic ? 0.85 : 0.35, roughness: metallic ? 0.25 : 0.5 - (1 - v.wear) * 0.15, emissive: def.finish === 'neon' || def.finish === 'cyber' ? new THREE.Color(def.colors[1]) : new THREE.Color(0), emissiveIntensity: def.finish === 'neon' || def.finish === 'cyber' ? 0.25 : 0, emissiveMap: def.finish === 'neon' || def.finish === 'cyber' ? tex : null });
   // box geometry uvs are 0..1 per face; triplanar-ish repeat via texture transform is enough here

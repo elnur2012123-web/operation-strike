@@ -28,7 +28,42 @@ export function buildMapMeshes(map: MapDef, quality: { shadows: boolean }): THRE
     mesh.name = `map_${mat}`;
     group.add(mesh);
   }
+  group.add(buildTrim(map, quality.shadows));
   return group;
+}
+
+const TRIM_FOR: Partial<Record<MaterialId, MaterialId>> = {
+  sandstone: 'stone', plaster: 'plaster_white', plaster_blue: 'plaster_white', plaster_ochre: 'stone', plaster_white: 'stone', brick: 'stone',
+  concrete: 'concrete_dark', concrete_dark: 'concrete', stone: 'sandstone', metal: 'metal_rust', metal_rust: 'metal', scaffold: 'metal',
+};
+const BASE_FOR: Partial<Record<MaterialId, MaterialId>> = { sandstone: 'stone', plaster: 'stone', plaster_blue: 'stone', plaster_ochre: 'brick', plaster_white: 'stone', brick: 'stone', concrete: 'concrete_dark', stone: 'concrete_dark' };
+
+/** Visual-only architectural detail: cornices on exposed wall tops and baseboards at ground contact. */
+function buildTrim(map: MapDef, shadows: boolean): THREE.Group {
+  const g = new THREE.Group(); g.name = 'trim';
+  const byMat = new Map<MaterialId, Brush[]>();
+  const push = (mat: MaterialId, b: Brush) => { let l = byMat.get(mat); if (!l) byMat.set(mat, (l = [])); l.push(b); };
+  for (const b of map.brushes) {
+    const h = b.max.y - Math.max(b.min.y, 0); const w = Math.min(b.max.x - b.min.x, b.max.z - b.min.z);
+    if (b.noCollide || h < 2.6 || w < 0.5) continue;
+    const tm = TRIM_FOR[b.mat]; if (!tm) continue;
+    if (!occludedFace(b, 'y', 1, map.brushes) && b.max.y < 30) {
+      const o = 0.12;
+      push(tm, { id: -1, mat: tm, min: { x: b.min.x - o, y: b.max.y - 0.26, z: b.min.z - o }, max: { x: b.max.x + o, y: b.max.y + 0.05, z: b.max.z + o } });
+      push(tm, { id: -1, mat: tm, min: { x: b.min.x - o * 0.45, y: b.max.y - 0.42, z: b.min.z - o * 0.45 }, max: { x: b.max.x + o * 0.45, y: b.max.y - 0.26, z: b.max.z + o * 0.45 } });
+    }
+    const bm = BASE_FOR[b.mat];
+    if (bm && b.min.y <= 0.05 && b.max.y > 2) push(bm, { id: -1, mat: bm, min: { x: b.min.x - 0.035, y: -0.05, z: b.min.z - 0.035 }, max: { x: b.max.x + 0.035, y: 0.32, z: b.max.z + 0.035 } });
+  }
+  for (const [mat, list] of byMat) {
+    const pos: number[] = [], nor: number[] = [], uv: number[] = [], col: number[] = [], idx: number[] = [];
+    for (const b of list) addBox(b, 1 / materialScale(mat), pos, nor, uv, col, idx, []);
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col.map(() => 0.92), 3)); geo.setIndex(idx);
+    const m = new THREE.Mesh(geo, worldMaterial(mat)); m.castShadow = shadows; m.receiveShadow = shadows; g.add(m);
+  }
+  return g;
 }
 
 function occludedFace(b: Brush, axis: 'x' | 'y' | 'z', side: 1 | -1, solids: Brush[]): boolean {

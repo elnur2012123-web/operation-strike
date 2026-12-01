@@ -1,50 +1,87 @@
 import * as THREE from 'three';
 import { MapDef, elevatorY } from '@os/shared';
-import { buildDecor, buildMapMeshes, buildSky } from './mapmesh';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
+import { FXAAShader } from 'three/examples/jsm/shaders/FXAAShader.js';
+import { Sky } from 'three/examples/jsm/objects/Sky.js';
+import { buildDecor, buildMapMeshes } from './mapmesh';
 import { Effects } from './effects';
 import { ViewModel } from './viewmodel';
 import { settings } from '../settings';
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 
-/** Owns the WebGL renderer, the world scene, and the first-person overlay pass. */
+/**
+ * Owns the WebGL renderer, the world scene and the post-processing chain:
+ * world → GTAO (ambient occlusion) → first-person viewmodel → bloom → tone mapping → FXAA.
+ */
 export class Renderer {
   gl: THREE.WebGLRenderer;
   scene = new THREE.Scene();
-  camera = new THREE.PerspectiveCamera(74, 1, 0.05, 1200);
+  camera = new THREE.PerspectiveCamera(74, 1, 0.05, 1500);
   viewmodel = new ViewModel();
   effects: Effects;
   map: MapDef | null = null;
   private mapGroup: THREE.Group | null = null;
   private sun = new THREE.DirectionalLight(0xffffff, 3);
   private hemi = new THREE.HemisphereLight(0xffffff, 0x444444, 1);
+  private sky = new Sky();
+  private pmrem: THREE.PMREMGenerator;
+  private envRT: THREE.WebGLRenderTarget | null = null;
   dynamic = new THREE.Group();
   private elevators: THREE.Object3D[] = [];
   private flyT = 0;
+  private composer!: EffectComposer; private worldPass!: RenderPass; private vmPass!: RenderPass;
+  private gtao: GTAOPass | null = null; private bloom!: UnrealBloomPass; private fxaa!: ShaderPass;
   frameMs = 16; fps = 60; private frames = 0; private fpsT = performance.now();
 
   constructor(public canvas: HTMLCanvasElement) {
-    this.gl = new THREE.WebGLRenderer({ canvas, antialias: settings.quality !== 'low', powerPreference: 'high-performance', preserveDrawingBuffer: false });
+    this.gl = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false });
     this.gl.outputColorSpace = THREE.SRGBColorSpace;
     this.gl.toneMapping = THREE.ACESFilmicToneMapping; this.gl.toneMappingExposure = 1.0;
     this.gl.shadowMap.enabled = settings.shadows; this.gl.shadowMap.type = THREE.PCFSoftShadowMap;
-    this.gl.autoClear = false;
     this.scene.add(this.sun, this.sun.target, this.hemi, this.dynamic);
+    this.sky.scale.setScalar(1000); this.scene.add(this.sky);
+    this.pmrem = new THREE.PMREMGenerator(this.gl);
     this.effects = new Effects(this.scene, settings.effectsQuality === 'low' ? 0.5 : settings.effectsQuality === 'high' ? 1.3 : 1);
-    // image-based lighting for PBR reflections (procedural room environment, no external HDRI)
-    const pmrem = new THREE.PMREMGenerator(this.gl);
-    const env = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    this.viewmodel.scene.environment = env; (this.viewmodel.scene as any).environmentIntensity = 0.7;
-    this.scene.environment = env; (this.scene as any).environmentIntensity = 0.25;
+    this.buildComposer();
     this.resize(); addEventListener('resize', () => this.resize());
   }
 
+  private buildComposer() {
+    const size = this.gl.getDrawingBufferSize(new THREE.Vector2());
+    this.composer = new EffectComposer(this.gl);
+    this.worldPass = new RenderPass(this.scene, this.camera);
+    this.composer.addPass(this.worldPass);
+    if (settings.quality !== 'low') {
+      this.gtao = new GTAOPass(this.scene, this.camera, size.x, size.y);
+      this.gtao.output = GTAOPass.OUTPUT.Default;
+      this.gtao.blendIntensity = settings.quality === 'high' ? 1.0 : 0.85;
+      this.gtao.updateGtaoMaterial({ radius: 0.9, distanceExponent: 1.6, thickness: 2, scale: 1.2, samples: settings.quality === 'high' ? 16 : 8 });
+      this.gtao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: settings.quality === 'high' ? 16 : 8 });
+      this.composer.addPass(this.gtao);
+    } else this.gtao = null;
+    this.vmPass = new RenderPass(this.viewmodel.scene, this.viewmodel.camera);
+    this.vmPass.clear = false; this.vmPass.clearDepth = true;
+    this.composer.addPass(this.vmPass);
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(size.x / 2, size.y / 2), 0.32, 0.5, 0.92);
+    this.bloom.enabled = settings.quality !== 'low';
+    this.composer.addPass(this.bloom);
+    this.composer.addPass(new OutputPass());
+    this.fxaa = new ShaderPass(FXAAShader);
+    this.composer.addPass(this.fxaa);
+  }
+
   applyQuality() {
-    const pr = Math.min(devicePixelRatio, settings.quality === 'high' ? 2 : 1) * settings.renderScale * (settings.quality === 'low' ? 0.75 : 1);
+    const pr = Math.min(devicePixelRatio, settings.quality === 'high' ? 2 : 1.25) * settings.renderScale * (settings.quality === 'low' ? 0.8 : 1);
     this.gl.setPixelRatio(pr);
     this.gl.shadowMap.enabled = settings.shadows && settings.quality !== 'low';
     this.sun.castShadow = this.gl.shadowMap.enabled;
     const size = settings.quality === 'high' ? 4096 : 2048;
     if (this.sun.shadow.mapSize.x !== size) { this.sun.shadow.mapSize.set(size, size); this.sun.shadow.map?.dispose(); (this.sun.shadow as any).map = null; }
+    this.composer?.dispose(); this.buildComposer();
     this.resize();
   }
 
@@ -52,6 +89,9 @@ export class Renderer {
     const w = innerWidth, h = innerHeight;
     this.gl.setSize(w, h, false); this.canvas.style.width = w + 'px'; this.canvas.style.height = h + 'px';
     this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
+    const pr = this.gl.getPixelRatio();
+    this.composer?.setPixelRatio(pr); this.composer?.setSize(w, h);
+    this.fxaa?.material.uniforms['resolution'].value.set(1 / (w * pr), 1 / (h * pr));
   }
 
   loadMap(map: MapDef) {
@@ -65,17 +105,25 @@ export class Renderer {
     const decor = buildDecor(map, settings.quality === 'low' ? 2 : settings.quality === 'medium' ? 6 : 12);
     g.add(decor.group);
     const sunDir = new THREE.Vector3(th.sunDir.x, th.sunDir.y, th.sunDir.z).normalize();
-    g.add(buildSky(th.sky, th.skyHorizon, sunDir));
-    this.scene.fog = new THREE.Fog(th.fog, th.fogNear, th.fogFar);
-    this.scene.background = new THREE.Color(th.skyHorizon);
-    this.hemi.color.set(th.hemiSky); this.hemi.groundColor.set(th.hemiGround); this.hemi.intensity = th.hemiIntensity;
+    // physically based sky + image-based lighting captured from it
+    const u = this.sky.material.uniforms;
+    const haze = new THREE.Color(th.fog); const hazy = (haze.r + haze.g + haze.b) / 3 < 0.8;
+    u['turbidity'].value = hazy ? 4 : 1.8; u['rayleigh'].value = th.ambientSound === 'industrial' ? 2.2 : 2.8;
+    u['mieCoefficient'].value = 0.003; u['mieDirectionalG'].value = 0.85; u['sunPosition'].value.copy(sunDir);
+    const envScene = new THREE.Scene(); const skyCopy = new Sky(); skyCopy.scale.setScalar(1000); (skyCopy.material as THREE.ShaderMaterial).uniforms = u; envScene.add(skyCopy);
+    this.envRT?.dispose(); this.envRT = this.pmrem.fromScene(envScene, 0.02);
+    this.scene.environment = this.envRT.texture; (this.scene as any).environmentIntensity = 0.55;
+    this.scene.background = null;
+    this.scene.fog = new THREE.FogExp2(th.fog, 0.6 / th.fogFar);
+    this.hemi.color.set(th.hemiSky); this.hemi.groundColor.set(th.hemiGround); this.hemi.intensity = th.hemiIntensity * 0.55;
     const W = map.cols * map.cell, D = map.rows * map.cell; const center = new THREE.Vector3(W / 2, 0, D / 2);
-    this.sun.color.set(th.sunColor); this.sun.intensity = th.sunIntensity;
+    this.sun.color.set(th.sunColor); this.sun.intensity = th.sunIntensity * 1.1;
     this.sun.position.copy(center).addScaledVector(sunDir, 150); this.sun.target.position.copy(center);
     const ext = Math.max(W, D) * 0.75;
     Object.assign(this.sun.shadow.camera, { left: -ext, right: ext, top: ext, bottom: -ext, near: 10, far: 400 });
-    this.sun.shadow.camera.updateProjectionMatrix(); this.sun.shadow.bias = -0.0004; this.sun.shadow.normalBias = 0.03;
-    this.viewmodel.setLighting(th.hemiSky, th.hemiGround, th.hemiIntensity);
+    this.sun.shadow.camera.updateProjectionMatrix(); this.sun.shadow.bias = -0.0003; this.sun.shadow.normalBias = 0.025; this.sun.shadow.radius = 3;
+    this.gl.toneMappingExposure = 0.85;
+    this.viewmodel.setLighting(th.hemiSky, th.hemiGround, th.hemiIntensity, this.envRT.texture, sunDir, th.sunColor);
     // elevator platforms (animated from match time)
     this.elevators = map.elevators.map((e) => {
       const grp = new THREE.Group();
@@ -107,9 +155,8 @@ export class Renderer {
 
   render(withViewmodel: boolean) {
     const t0 = performance.now();
-    this.gl.clear();
-    this.gl.render(this.scene, this.camera);
-    if (withViewmodel) { this.gl.clearDepth(); this.gl.render(this.viewmodel.scene, this.viewmodel.camera); }
+    this.vmPass.enabled = withViewmodel;
+    this.composer.render();
     this.frameMs = performance.now() - t0;
     this.frames++; const now = performance.now(); if (now - this.fpsT > 500) { this.fps = (this.frames * 1000) / (now - this.fpsT); this.frames = 0; this.fpsT = now; }
   }

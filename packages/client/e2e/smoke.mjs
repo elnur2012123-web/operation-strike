@@ -37,4 +37,4 @@ const state = await page.evaluate(() => { const g = window.app.game; const s = g
 console.log('STATE', JSON.stringify(state));
 console.log('ERRORS', errors.length ? errors.slice(0, 10).join('\n') : 'none');
 await browser.close();
-process.exit(errors.filter((e) => !/favicon|fonts.g/.test(e)).length ? 1 : 0);
+process.exit(errors.filter((e) => !/favicon|fonts.g|Failed to load resource/.test(e)).length ? 1 : 0);

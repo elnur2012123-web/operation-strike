@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import type { MaterialId } from '@os/shared';
+import { settings } from '../settings';
 
 /** Procedural texture generation (no external assets). Value-noise + pattern layers on canvases. */
-const SIZE = 256;
+const SIZE = settings.textureQuality === 'high' ? 512 : settings.textureQuality === 'medium' ? 384 : 256;
 
 function rng(seed: number) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = Math.imul(a ^ (a >>> 15), a | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
@@ -24,14 +25,31 @@ function fbm(seed: number, octaves = 4, base = 4) {
 type Painter = (ctx: CanvasRenderingContext2D, img: ImageData, rough: ImageData) => void;
 const hex = (c: number) => [(c >> 16) & 255, (c >> 8) & 255, c & 255];
 
-function makeCanvas(paint: Painter): { map: HTMLCanvasElement; rough: HTMLCanvasElement } {
+function makeCanvas(paint: Painter): { map: HTMLCanvasElement; rough: HTMLCanvasElement; normal: HTMLCanvasElement } {
   const c = document.createElement('canvas'); c.width = c.height = SIZE;
   const r = document.createElement('canvas'); r.width = r.height = SIZE;
-  const ctx = c.getContext('2d')!, rctx = r.getContext('2d')!;
+  const n = document.createElement('canvas'); n.width = n.height = SIZE;
+  const ctx = c.getContext('2d')!, rctx = r.getContext('2d')!, nctx = n.getContext('2d')!;
   const img = ctx.createImageData(SIZE, SIZE), rough = rctx.createImageData(SIZE, SIZE);
   paint(ctx, img, rough);
   ctx.putImageData(img, 0, 0); rctx.putImageData(rough, 0, 0);
-  return { map: c, rough: r };
+  nctx.putImageData(normalFromHeight(img), 0, 0);
+  return { map: c, rough: r, normal: n };
+}
+
+/** Tangent-space normal map from the albedo's luminance (Sobel, wrap-around so it tiles). */
+function normalFromHeight(img: ImageData): ImageData {
+  const S = img.width, d = img.data, hgt = new Float32Array(S * S);
+  for (let i = 0; i < S * S; i++) hgt[i] = (d[i * 4] * 0.3 + d[i * 4 + 1] * 0.59 + d[i * 4 + 2] * 0.11) / 255;
+  const out = new ImageData(S, S); const o = out.data; const at = (x: number, y: number) => hgt[((y + S) % S) * S + ((x + S) % S)];
+  const k = 2.2 * (S / 256);
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    const dx = (at(x + 1, y - 1) + 2 * at(x + 1, y) + at(x + 1, y + 1)) - (at(x - 1, y - 1) + 2 * at(x - 1, y) + at(x - 1, y + 1));
+    const dy = (at(x - 1, y + 1) + 2 * at(x, y + 1) + at(x + 1, y + 1)) - (at(x - 1, y - 1) + 2 * at(x, y - 1) + at(x + 1, y - 1));
+    let nx = -dx * k, ny = dy * k, nz = 1; const l = Math.hypot(nx, ny, nz); nx /= l; ny /= l; nz /= l;
+    const i = (y * S + x) * 4; o[i] = (nx * 0.5 + 0.5) * 255; o[i + 1] = (ny * 0.5 + 0.5) * 255; o[i + 2] = (nz * 0.5 + 0.5) * 255; o[i + 3] = 255;
+  }
+  return out;
 }
 
 /** Fills base color with fbm variation and optional pattern function returning a darkening amount (0..1). */
@@ -73,7 +91,7 @@ function worleyStones(n: number, mortar: number) {
       const d = Math.hypot(u - px, v - py);
       if (d < d1) { d2 = d1; d1 = d; shade = p[2]; } else if (d < d2) d2 = d;
     }
-    return (d2 - d1) * n < mortar * n * 0.6 ? 0.45 : shade * 0.18 + (d1 * n) * 0.12;
+    return (d2 - d1) * n < mortar * n * 0.6 ? 0.4 : 0.08 + shade * 0.22 + (d1 * n) * 0.1;
   };
 }
 const stripes = (u: number, v: number) => (((u + v) * 6) % 1 < 0.5 ? 0 : 0.85);
@@ -94,7 +112,7 @@ const DEFS: Record<MaterialId, { paint: Painter; scale: number; metal?: number; 
   wood: { paint: surface(0x8a6440, 0.25, 22, planks(6), 0.8), scale: 2 },
   crate: { paint: surface(0x9b7a4c, 0.2, 23, (u, v, n) => { const b = Math.min(u, 1 - u, v, 1 - v) < 0.07 ? 0.25 : 0; const d = Math.abs(u - v) < 0.05 || Math.abs(u + v - 1) < 0.05 ? 0.2 : 0; return b + d + planks(5)(u, v, n) * 0.5; }, 0.85), scale: 1.6 },
   brick: { paint: surface(0x9c5a3f, 0.25, 24, bricks(10, 4, 0.06, 0.45), 0.9), scale: 2.5 },
-  cobble: { paint: surface(0x8f8778, 0.3, 25, worleyStones(9, 0.06), 0.9), scale: 3 },
+  cobble: { paint: surface(0x7d7568, 0.25, 25, worleyStones(9, 0.05), 0.9), scale: 3 },
   tile_roof: { paint: surface(0xa5492e, 0.25, 26, (u, v) => { const fv = (v * 8) % 1; const fu = ((u + (Math.floor(v * 8) % 2) * 0.083) * 6) % 1; return fv > 0.85 ? 0.35 : Math.abs(fu - 0.5) > 0.45 ? 0.25 : fv * 0.15; }, 0.85), scale: 2 },
   asphalt: { paint: surface(0x3c3d40, 0.25, 27, undefined, 0.95, 0.2), scale: 4 },
   grass: { paint: surface(0x5d7a3a, 0.45, 28, undefined, 0.95, 0.25), scale: 3 },
@@ -106,15 +124,18 @@ const DEFS: Record<MaterialId, { paint: Painter; scale: number; metal?: number; 
   scaffold: { paint: surface(0x46617d, 0.15, 34, panels(1), 0.5), scale: 1, metal: 0.6 },
 };
 
+const NORMAL_STRENGTH: Partial<Record<MaterialId, number>> = { brick: 1.5, cobble: 1.2, sandstone: 1.4, stone: 1.3, tile_roof: 1.5, crate: 1.2, wood: 1.1, sand: 0.7, dirt: 1.0, concrete: 0.8, concrete_dark: 0.8, metal: 0.6, metal_rust: 1.0, plaster: 0.7, plaster_blue: 0.7, plaster_ochre: 0.7, plaster_white: 0.6, tile_floor: 1.0, metal_grate: 1.4, asphalt: 0.8 };
 const cache = new Map<string, THREE.MeshStandardMaterial>();
 export function worldMaterial(id: MaterialId, anisotropy = 4): THREE.MeshStandardMaterial {
   let m = cache.get(id);
   if (m) return m;
   const d = DEFS[id] ?? DEFS.concrete;
-  const { map, rough } = makeCanvas(d.paint);
-  const tex = new THREE.CanvasTexture(map); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = anisotropy;
+  const { map, rough, normal } = makeCanvas(d.paint);
+  const tex = new THREE.CanvasTexture(map); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = Math.max(anisotropy, 8);
   const rtex = new THREE.CanvasTexture(rough); rtex.wrapS = rtex.wrapT = THREE.RepeatWrapping;
-  m = new THREE.MeshStandardMaterial({ map: tex, roughnessMap: rtex, roughness: 1, metalness: d.metal ?? 0, vertexColors: true });
+  const ntex = new THREE.CanvasTexture(normal); ntex.wrapS = ntex.wrapT = THREE.RepeatWrapping; ntex.anisotropy = 8;
+  const bump = NORMAL_STRENGTH[id] ?? 1;
+  m = new THREE.MeshStandardMaterial({ map: tex, roughnessMap: rtex, normalMap: ntex, normalScale: new THREE.Vector2(bump, bump), roughness: 1, metalness: d.metal ?? 0, vertexColors: true });
   if (id === 'glass') { m.transparent = true; m.opacity = 0.45; }
   m.userData.scale = d.scale;
   cache.set(id, m);
