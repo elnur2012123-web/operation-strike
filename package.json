@@ -1,0 +1,22 @@
+{
+  "name": "operation-strike",
+  "private": true,
+  "version": "0.1.0",
+  "description": "OPERATION STRIKE — tactical multiplayer FPS (Three.js client, Node.js authoritative server)",
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w @os/server & npm run dev -w @os/client",
+    "build": "npm run build -w @os/client",
+    "start": "npm run start -w @os/server",
+    "typecheck": "tsc -p packages/shared && tsc -p packages/server && tsc -p packages/client",
+    "test": "vitest run",
+    "test:e2e": "node packages/client/e2e/smoke.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "typescript": "5.7",
+    "vitest": "^2.1.9"
+  }
+}
