@@ -9,7 +9,7 @@ export function buildMirage() {
   const m = new MapBuilder('mirage', 'Mirage City', 'Colorful Mediterranean old town. Rooftop sightlines, a bustling market and tight apartment corridors.', 48, 48, {
     sky: 0x5ea6e6, skyHorizon: 0xf2e6cc, fog: 0xeadfc6, fogNear: 70, fogFar: 280,
     sunDir: { x: 0.35, y: 0.85, z: 0.4 }, sunColor: 0xfff4e0, sunIntensity: 3.2, hemiSky: 0xc8e0f8, hemiGround: 0xc8a878, hemiIntensity: 1.2, ambientSound: 'city',
-  }, { H: 'plaster_ochre', '#': 'plaster', M: 'plaster_blue', N: 'plaster_white', '=': 'plaster_ochre', '.': 'cobble', ',': 'tile_floor', ';': 'stone', '^': 'stone', w: 'plaster_white', ceil: 'wood', lintel: 'wood', c: 'crate' });
+  }, { H: 'plaster_ochre', '#': 'plaster', M: 'plaster_blue', N: 'plaster_white', '=': 'plaster_ochre', '.': 'cobble', ',': 'tile_floor', ';': 'stone', '^': 'stone', w: 'plaster_white', ceil: 'wood', lintel: 'plaster', c: 'crate' });
   m.roofs('tile_roof');
   // colorful blocks
   m.rect(10, 8, 17, 13, 'M').rect(30, 8, 37, 20, 'N').rect(18, 33, 27, 36, 'M').rect(11, 22, 17, 27, 'N').rect(36, 39, 45, 45, 'M').rect(2, 15, 3, 30, 'M');
@@ -80,7 +80,7 @@ export function buildMirage() {
   m.deco({ kind: 'cable', from: { x: 30, y: 6.5, z: 8 }, to: { x: 76, y: 6.5, z: 14 } });
   for (let i = 0; i < 12; i++) m.deco({ kind: 'skyline', pos: { x: 110 + (i % 3) * 8, y: 0, z: -10 + i * 10 }, w: 7, d: 8, h: 9 + (i * 5) % 8, color: [0xe8d8c0, 0x9fc3e0, 0xe0b070][i % 3] });
   m.cam({ x: 46, y: 10, z: 62 }, { x: 46, y: 1, z: 30 });
-  m.cam({ x: 78, y: 7, z: 46 }, { x: 70, y: 1, z: 64 });
+  m.cam({ x: 86, y: 3.2, z: 76 }, { x: 66, y: 1.5, z: 58 });
   m.cam({ x: 24, y: 8, z: 4 }, { x: 14, y: 1, z: 18 });
   return m.build();
 }

@@ -186,6 +186,11 @@ export class MapBuilder {
     });
     brushes.push(...this.brushes);
     brushes.forEach((b, i) => (b.id = i));
+    // showcase (menu) cameras must never start inside geometry: lift them above any brush they sit in
+    for (const c of this.showcase) for (let k = 0; k < 4; k++) {
+      const hit = brushes.find((b) => c.pos.x > b.min.x - 0.6 && c.pos.x < b.max.x + 0.6 && c.pos.z > b.min.z - 0.6 && c.pos.z < b.max.z + 0.6 && c.pos.y > b.min.y && c.pos.y < b.max.y + 1.2);
+      if (!hit) break; c.pos = { ...c.pos, y: hit.max.y + 1.6 };
+    }
 
     const spawnPoints = (team: 'T' | 'CT'): Vec3[] => {
       const r = this.spawnRects[team]; if (!r) throw new Error(`${this.id}: missing ${team} spawn`);

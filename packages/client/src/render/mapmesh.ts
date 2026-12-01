@@ -60,7 +60,7 @@ function buildTrim(map: MapDef, shadows: boolean): THREE.Group {
     for (const b of list) addBox(b, 1 / materialScale(mat), pos, nor, uv, col, idx, []);
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
-    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col.map(() => 0.92), 3)); geo.setIndex(idx);
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col.map((v) => v * 0.92), 3)); geo.setIndex(idx);
     const m = new THREE.Mesh(geo, worldMaterial(mat)); m.castShadow = shadows; m.receiveShadow = shadows; g.add(m);
   }
   return g;
@@ -90,6 +90,10 @@ function addBox(b: Brush, s: number, pos: number[], nor: number[], uv: number[],
     { n: [0, 0, 1], axis: 'z', side: 1, v: [[min.x, min.y, max.z], [max.x, min.y, max.z], [max.x, max.y, max.z], [min.x, max.y, max.z]] },
     { n: [0, 0, -1], axis: 'z', side: -1, v: [[max.x, min.y, min.z], [min.x, min.y, min.z], [min.x, max.y, min.z], [max.x, max.y, min.z]] },
   ];
+  // per-brush tint breaks up visible texture repetition (slight value + warmth variation)
+  const hv = Math.abs(Math.sin(min.x * 12.9898 + min.z * 78.233 + max.y * 3.71) * 43758.5453) % 1;
+  const hw = Math.abs(Math.sin(min.x * 93.989 + min.z * 17.13) * 24634.6345) % 1;
+  const tv = 0.9 + hv * 0.14, tr = tv * (0.98 + hw * 0.05), tb = tv * (1.02 - hw * 0.05);
   for (const f of faces) {
     if (f.axis === 'y' && f.side === -1 && min.y < 1.5) continue; // underside near ground is never visible
     if (f.axis !== 'y' && max.y <= -0.55) continue;
@@ -104,7 +108,7 @@ function addBox(b: Brush, s: number, pos: number[], nor: number[], uv: number[],
       let c = 1;
       if (f.axis !== 'y') c = 0.62 + 0.38 * Math.min(1, Math.max(0, (y - Math.max(min.y, 0)) / 2.2));
       else if (f.side === -1) c = 0.55;
-      col.push(c, c, c);
+      col.push(c * tr, c * tv, c * tb);
     }
     idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
   }

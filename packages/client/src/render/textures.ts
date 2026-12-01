@@ -113,7 +113,7 @@ const DEFS: Record<MaterialId, { paint: Painter; scale: number; metal?: number; 
   crate: { paint: surface(0x9b7a4c, 0.2, 23, (u, v, n) => { const b = Math.min(u, 1 - u, v, 1 - v) < 0.07 ? 0.25 : 0; const d = Math.abs(u - v) < 0.05 || Math.abs(u + v - 1) < 0.05 ? 0.2 : 0; return b + d + planks(5)(u, v, n) * 0.5; }, 0.85), scale: 1.6 },
   brick: { paint: surface(0x9c5a3f, 0.25, 24, bricks(10, 4, 0.06, 0.45), 0.9), scale: 2.5 },
   cobble: { paint: surface(0x7d7568, 0.25, 25, worleyStones(9, 0.05), 0.9), scale: 3 },
-  tile_roof: { paint: surface(0xa5492e, 0.25, 26, (u, v) => { const fv = (v * 8) % 1; const fu = ((u + (Math.floor(v * 8) % 2) * 0.083) * 6) % 1; return fv > 0.85 ? 0.35 : Math.abs(fu - 0.5) > 0.45 ? 0.25 : fv * 0.15; }, 0.85), scale: 2 },
+  tile_roof: { paint: surface(0xa5492e, 0.25, 26, (u, v) => { const fv = (v * 8) % 1; const fu = ((u + (Math.floor(v * 8) % 2) * 0.083) * 6) % 1; return fv > 0.85 ? 0.35 : Math.abs(fu - 0.5) > 0.45 ? 0.25 : fv * 0.15; }, 0.85), scale: 1.1 },
   asphalt: { paint: surface(0x3c3d40, 0.25, 27, undefined, 0.95, 0.2), scale: 4 },
   grass: { paint: surface(0x5d7a3a, 0.45, 28, undefined, 0.95, 0.25), scale: 3 },
   tile_floor: { paint: surface(0xc9c2b2, 0.12, 29, tiles(4, 0.025, 0.3), 0.5), scale: 2 },

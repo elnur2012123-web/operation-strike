@@ -9,7 +9,7 @@ export function buildInferno() {
   const m = new MapBuilder('inferno', 'Inferno District', 'Sun-drenched European village. Narrow lanes, courtyards and a church square under terracotta roofs.', 48, 48, {
     sky: 0x7aa6d8, skyHorizon: 0xf4d8b0, fog: 0xead2b0, fogNear: 55, fogFar: 240,
     sunDir: { x: -0.6, y: 0.55, z: 0.35 }, sunColor: 0xffe0b0, sunIntensity: 3.0, hemiSky: 0xc0d4ec, hemiGround: 0xa88a68, hemiIntensity: 1.1, ambientSound: 'village',
-  }, { H: 'stone', '#': 'plaster_white', M: 'brick', N: 'plaster_ochre', '=': 'plaster_white', '.': 'cobble', ',': 'stone', ';': 'dirt', '^': 'stone', w: 'brick', ceil: 'wood', lintel: 'wood', c: 'crate', C: 'crate', o: 'wood', p: 'stone' });
+  }, { H: 'stone', '#': 'plaster_white', M: 'brick', N: 'plaster_ochre', '=': 'plaster_white', '.': 'cobble', ',': 'stone', ';': 'dirt', '^': 'stone', w: 'brick', ceil: 'wood', lintel: 'brick', c: 'crate', C: 'crate', o: 'wood', p: 'stone' });
   m.roofs('tile_roof');
   m.rect(16, 7, 23, 11, 'M').rect(27, 7, 35, 21, 'N').rect(2, 15, 9, 37, 'M').rect(16, 33, 27, 37, 'N').rect(32, 37, 45, 45, 'M').rect(29, 12, 36, 23, 'M');
   m.rect(17, 24, 17, 27, '=');
@@ -68,7 +68,7 @@ export function buildInferno() {
   m.deco({ kind: 'cable', from: { x: 36, y: 6.4, z: 44 }, to: { x: 58, y: 6.4, z: 46 } });
   for (let i = 0; i < 10; i++) m.deco({ kind: 'skyline', pos: { x: -18, y: 0, z: -6 + i * 11 }, w: 8, d: 9, h: 7 + (i * 7) % 9, color: [0xe8dcc8, 0xb86a4a, 0xd8b890][i % 3] });
   m.cam({ x: 48, y: 9, z: 66 }, { x: 46, y: 1, z: 50 });
-  m.cam({ x: 80, y: 7, z: 46 }, { x: 74, y: 1, z: 60 });
+  m.cam({ x: 88, y: 2.8, z: 70 }, { x: 66, y: 1.5, z: 50 });
   m.cam({ x: 30, y: 8, z: 16 }, { x: 16, y: 1, z: 16 });
   return m.build();
 }

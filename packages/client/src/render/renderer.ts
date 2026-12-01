@@ -8,6 +8,8 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { FXAAShader } from 'three/examples/jsm/shaders/FXAAShader.js';
 import { Sky } from 'three/examples/jsm/objects/Sky.js';
+import { SMAAPass } from 'three/examples/jsm/postprocessing/SMAAPass.js';
+import { buildDressing } from './dressing';
 import { buildDecor, buildMapMeshes } from './mapmesh';
 import { Effects } from './effects';
 import { ViewModel } from './viewmodel';
@@ -34,7 +36,8 @@ export class Renderer {
   private elevators: THREE.Object3D[] = [];
   private flyT = 0;
   private composer!: EffectComposer; private worldPass!: RenderPass; private vmPass!: RenderPass;
-  private gtao: GTAOPass | null = null; private bloom!: UnrealBloomPass; private fxaa!: ShaderPass;
+  private gtao: GTAOPass | null = null; private bloom!: UnrealBloomPass; private fxaa!: ShaderPass; private grade!: ShaderPass; private smaa: SMAAPass | null = null;
+  private dressingUpdate: ((t: number) => void) | null = null; private gradeTint = new THREE.Vector3(1, 1, 1);
   frameMs = 16; fps = 60; private frames = 0; private fpsT = performance.now();
 
   constructor(public canvas: HTMLCanvasElement) {
@@ -70,7 +73,11 @@ export class Renderer {
     this.bloom.enabled = settings.quality !== 'low';
     this.composer.addPass(this.bloom);
     this.composer.addPass(new OutputPass());
+    this.grade = new ShaderPass(GRADE_SHADER); this.grade.uniforms.tint.value = this.gradeTint;
+    this.grade.uniforms.saturation.value = 1.08; this.grade.uniforms.contrast.value = 1.06; this.grade.uniforms.vignette.value = settings.quality === 'low' ? 0 : 0.55;
+    this.composer.addPass(this.grade);
     this.fxaa = new ShaderPass(FXAAShader);
+    if (settings.quality === 'high') { this.smaa = new SMAAPass(size.x, size.y); this.composer.addPass(this.smaa); this.fxaa.enabled = false; } else this.smaa = null;
     this.composer.addPass(this.fxaa);
   }
 
@@ -104,11 +111,14 @@ export class Renderer {
     g.add(buildMapMeshes(map, { shadows: settings.shadows }));
     const decor = buildDecor(map, settings.quality === 'low' ? 2 : settings.quality === 'medium' ? 6 : 12);
     g.add(decor.group);
+    const dressing = buildDressing(map, settings.quality); g.add(dressing.group); this.dressingUpdate = dressing.update;
+    const tints: Record<string, [number, number, number]> = { dustline: [1.04, 1.0, 0.93], mirage: [1.02, 1.0, 0.97], nuclear: [0.96, 1.0, 1.04], vertical: [0.98, 1.0, 1.03], inferno: [1.05, 1.0, 0.92] };
+    this.gradeTint.set(...(tints[map.id] ?? [1, 1, 1]));
     const sunDir = new THREE.Vector3(th.sunDir.x, th.sunDir.y, th.sunDir.z).normalize();
     // physically based sky + image-based lighting captured from it
     const u = this.sky.material.uniforms;
     const haze = new THREE.Color(th.fog); const hazy = (haze.r + haze.g + haze.b) / 3 < 0.8;
-    u['turbidity'].value = hazy ? 4 : 1.8; u['rayleigh'].value = th.ambientSound === 'industrial' ? 2.2 : 2.8;
+    u['turbidity'].value = hazy ? 3 : 1.4; u['rayleigh'].value = th.ambientSound === 'industrial' ? 2.4 : 3.4;
     u['mieCoefficient'].value = 0.003; u['mieDirectionalG'].value = 0.85; u['sunPosition'].value.copy(sunDir);
     const envScene = new THREE.Scene(); const skyCopy = new Sky(); skyCopy.scale.setScalar(1000); (skyCopy.material as THREE.ShaderMaterial).uniforms = u; envScene.add(skyCopy);
     this.envRT?.dispose(); this.envRT = this.pmrem.fromScene(envScene, 0.02);
@@ -156,8 +166,18 @@ export class Renderer {
   render(withViewmodel: boolean) {
     const t0 = performance.now();
     this.vmPass.enabled = withViewmodel;
+    this.dressingUpdate?.(performance.now() / 1000);
     this.composer.render();
     this.frameMs = performance.now() - t0;
     this.frames++; const now = performance.now(); if (now - this.fpsT > 500) { this.fps = (this.frames * 1000) / (now - this.fpsT); this.frames = 0; this.fpsT = now; }
   }
 }
+
+const GRADE_SHADER = {
+  uniforms: { tDiffuse: { value: null }, tint: { value: new THREE.Vector3(1, 1, 1) }, saturation: { value: 1 }, contrast: { value: 1 }, vignette: { value: 0.5 } },
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: `uniform sampler2D tDiffuse; uniform vec3 tint; uniform float saturation; uniform float contrast; uniform float vignette; varying vec2 vUv;
+    void main(){ vec4 c = texture2D(tDiffuse, vUv); vec3 col = c.rgb; float l = dot(col, vec3(0.2126, 0.7152, 0.0722));
+      col = mix(vec3(l), col, saturation); col = (col - 0.5) * contrast + 0.5; col *= tint;
+      vec2 d = vUv - 0.5; col *= 1.0 - dot(d, d) * vignette; gl_FragColor = vec4(clamp(col, 0.0, 1.0), c.a); }`,
+};

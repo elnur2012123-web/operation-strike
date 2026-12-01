@@ -9,7 +9,7 @@ export function buildDustline() {
   const m = new MapBuilder('dustline', 'Dustline', 'Sun-bleached desert town. Long sightlines, a contested mid and claustrophobic tunnels.', 48, 48, {
     sky: 0x8fb8d8, skyHorizon: 0xe8d4b0, fog: 0xe3cfa8, fogNear: 60, fogFar: 260,
     sunDir: { x: -0.45, y: 0.8, z: -0.35 }, sunColor: 0xfff0d6, sunIntensity: 3.0, hemiSky: 0xbcd6ee, hemiGround: 0xb8956a, hemiIntensity: 1.1, ambientSound: 'desert',
-  }, { H: 'sandstone', '#': 'sandstone', M: 'plaster_ochre', N: 'plaster_white', '.': 'sand', ',': 'stone', ';': 'cobble', '^': 'sandstone', w: 'sandstone', ceil: 'sandstone', lintel: 'wood' });
+  }, { H: 'sandstone', '#': 'sandstone', M: 'plaster_ochre', N: 'plaster_white', '.': 'sand', ',': 'stone', ';': 'cobble', '^': 'sandstone', w: 'sandstone', ceil: 'sandstone', lintel: 'sandstone' });
 
   // building blocks with alternate facades (painted before carving)
   m.rect(28, 14, 39, 30, 'M').rect(8, 18, 19, 26, 'N').rect(9, 29, 19, 39, 'M').rect(29, 8, 33, 10, 'N');
@@ -81,7 +81,7 @@ export function buildDustline() {
   for (let i = 0; i < 14; i++) m.deco({ kind: 'skyline', pos: { x: -20 + i * 10, y: 0, z: 118 + (i % 3) * 6 }, w: 8, d: 8, h: 7 + (i * 5) % 10, color: 0xc4a274 });
 
   m.cam({ x: 48, y: 9, z: 76 }, { x: 48, y: 2, z: 30 });
-  m.cam({ x: 86, y: 8, z: 70 }, { x: 80, y: 1, z: 15 });
+  m.cam({ x: 86, y: 2.6, z: 60 }, { x: 84, y: 1.8, z: 18 });
   m.cam({ x: 30, y: 8, z: 4 }, { x: 10, y: 1, z: 20 });
   return m.build();
 }
