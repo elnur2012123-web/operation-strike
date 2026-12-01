@@ -13,3 +13,5 @@ export { NavGraph } from './ai/nav';
 export { Bot } from './ai/bot';
 export { PROFILES, BOT_NAMES } from './ai/difficulty';
 export * from './cosmetics';
+export * from './ranking';
+export * from './progression';
