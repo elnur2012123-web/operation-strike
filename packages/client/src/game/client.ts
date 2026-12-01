@@ -291,6 +291,7 @@ export class GameClient {
     if (this.locked()) c.buttons &= ~(BTN.FORWARD | BTN.BACK | BTN.LEFT | BTN.RIGHT | BTN.JUMP);
     const wid = this.activeWeaponId(); const def = WEAPONS[wid] ?? WEAPONS.knife;
     const scoped = (this.latest?.self?.scope ?? 0) > 0;
+    if (this.world.dynamic.length) this.world.setTime(this.serverNow());
     stepMovement(this.world, m, c, scoped && def.scopedSpeed ? def.scopedSpeed : def.speed, TICK_DT);
     if (!replay && m.footstep) audio.play(m.landImpact > 6 ? 'land' : this.footMat(m), { volume: 0.35 });
   }
@@ -346,6 +347,8 @@ export class GameClient {
     if (def.category === 'sniper' && !def.auto) setTimeout(() => audio.play('bolt', { volume: 0.4 }), 350);
   }
 
+  /** Best estimate of the current authoritative simulation time. */
+  private serverNow(): number { return performance.now() / 1000 + (this.timeOffset ?? 0) + this.transport.stats.rtt / 2000; }
   private renderTime(): number { return performance.now() / 1000 + (this.timeOffset ?? 0) - 0.1; }
 
   private interpolated(): Map<number, PlayerSnap> {
@@ -406,6 +409,7 @@ export class GameClient {
     // ---- other players
     this.syncPlayers(interp, dt, self?.spec ?? -1);
     this.syncWorldObjects(s, dt);
+    this.renderer.updateElevators(this.serverNow());
     this.renderer.effects.syncSmokes(s.smokes, s.time);
     this.renderer.effects.syncFires(s.fires);
     this.renderer.effects.update(dt, s.time, cam);

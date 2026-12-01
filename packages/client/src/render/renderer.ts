@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { MapDef } from '@os/shared';
+import { MapDef, elevatorY } from '@os/shared';
 import { buildDecor, buildMapMeshes, buildSky } from './mapmesh';
 import { Effects } from './effects';
 import { ViewModel } from './viewmodel';
@@ -18,6 +18,7 @@ export class Renderer {
   private sun = new THREE.DirectionalLight(0xffffff, 3);
   private hemi = new THREE.HemisphereLight(0xffffff, 0x444444, 1);
   dynamic = new THREE.Group();
+  private elevators: THREE.Object3D[] = [];
   private flyT = 0;
   frameMs = 16; fps = 60; private frames = 0; private fpsT = performance.now();
 
@@ -75,10 +76,22 @@ export class Renderer {
     Object.assign(this.sun.shadow.camera, { left: -ext, right: ext, top: ext, bottom: -ext, near: 10, far: 400 });
     this.sun.shadow.camera.updateProjectionMatrix(); this.sun.shadow.bias = -0.0004; this.sun.shadow.normalBias = 0.03;
     this.viewmodel.setLighting(th.hemiSky, th.hemiGround, th.hemiIntensity);
+    // elevator platforms (animated from match time)
+    this.elevators = map.elevators.map((e) => {
+      const grp = new THREE.Group();
+      const plat = new THREE.Mesh(new THREE.BoxGeometry(e.x1 - e.x0, 0.25, e.z1 - e.z0), new THREE.MeshStandardMaterial({ color: 0x6a6e72, metalness: 0.7, roughness: 0.4 }));
+      plat.position.set((e.x0 + e.x1) / 2, -0.125, (e.z0 + e.z1) / 2); plat.castShadow = plat.receiveShadow = true; grp.add(plat);
+      const rail = new THREE.MeshStandardMaterial({ color: 0xd8b21c, metalness: 0.5, roughness: 0.5 });
+      for (const [x, z] of [[e.x0, e.z0], [e.x1, e.z0], [e.x0, e.z1], [e.x1, e.z1]]) { const r = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.1, 0.08), rail); r.position.set(x, 0.55, z); grp.add(r); }
+      const light = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.05, 0.3), new THREE.MeshBasicMaterial({ color: 0x40ff60 })); light.position.set((e.x0 + e.x1) / 2, 1.1, e.z0); grp.add(light);
+      grp.userData.elev = e; g.add(grp); return grp;
+    });
     this.mapGroup = g; this.scene.add(g);
     this.applyQuality();
     this.gl.shadowMap.needsUpdate = true;
   }
+
+  updateElevators(t: number) { for (const o of this.elevators) o.position.y = elevatorY(o.userData.elev, t); }
 
   /** Slow cinematic camera through the map's showcase points (menu background). */
   flythrough(dt: number) {

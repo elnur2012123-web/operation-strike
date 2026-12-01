@@ -124,9 +124,9 @@ export class NavGraph {
       let ok = false;
       for (const id of l) { const ny = this.nodes[id].y; if (ny <= y + STEP_HEIGHT && ny >= y - STEP_HEIGHT) { y = ny; ok = true; break; } }
       if (!ok) return false;
-      // also require neighbours on both sides to keep clear of walls when cutting diagonally
     }
-    return true;
+    // must arrive at the destination's floor (prevents shortcuts underneath upper floors)
+    return Math.abs(y - b.y) <= STEP_HEIGHT;
   }
 
   private smooth(nodes: NavNode[]): Vec3[] {

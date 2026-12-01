@@ -18,12 +18,15 @@ const HISTORY_TICKS = TICK_RATE; // 1s of lag-compensation history
 
 /** World/navigation cache shared by all matches on the same map (immutable after build). */
 const worldCache = new Map<string, { world: World; nav?: NavGraph }>();
+/** Static world + nav are cached per map; maps with elevators get a private World per caller (moving brushes). */
 export function mapWorld(mapId: string): { map: MapDef; world: World; nav: () => NavGraph } {
   const map = getMap(mapId);
   let e = worldCache.get(mapId);
   if (!e) worldCache.set(mapId, (e = { world: new World(map.brushes) }));
   const entry = e;
-  return { map, world: entry.world, nav: () => (entry.nav ??= new NavGraph(entry.world)) };
+  let world = entry.world;
+  if (map.elevators.length) { world = new World(map.brushes); world.addElevators(map.elevators); }
+  return { map, world, nav: () => (entry.nav ??= new NavGraph(entry.world)) };
 }
 
 /**
@@ -393,6 +396,7 @@ export class MatchSim {
   step() {
     this.tick++; this.time = this.tick * TICK_DT;
     const dt = TICK_DT;
+    if (this.world.dynamic.length) this.world.setTime(this.time);
     if (this.phase === 'warmup') return;
 
     // AI thinks first, producing commands

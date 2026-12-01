@@ -291,6 +291,20 @@ export class Bot implements BotController {
     // a defuser already working? cover them
     const other = bomb.defuser !== -1 && bomb.defuser !== this.p.id;
     if (timeLeft < need - 0.2 && this.p.defuseStart === 0) { const s = this.strategy.ctSpawn; this.moveTo(s); return 'running'; } // save, too late
+    // coordinated retake: regroup with teammates before pushing onto the site when time allows
+    if (!other && this.p.defuseStart === 0 && this.prof.coordination > 0.5 && timeLeft > need + 14 && d > 16) {
+      const mates = [...sim.players.values()].filter((o) => o !== this.p && o.alive && o.team === Team.CT);
+      const near = mates.filter((o) => vdist(o.move.pos, this.p.move.pos) < 14).length;
+      if (mates.length && near < Math.min(2, mates.length)) {
+        const path = this.path && this.goal && vdist(this.goal, bomb.pos) < 2 ? this.path : sim.nav.findPath(this.p.move.pos, bomb.pos, this.seed, 0.1);
+        if (path) {
+          let acc = 0, stage = path[path.length - 1];
+          for (let i = path.length - 1; i > 0; i--) { acc += vdist(path[i], path[i - 1]); if (acc > 18) { stage = path[i - 1]; break; } }
+          if (this.moveTo(stage, false, 1.5) === 'success') { this.lookAt = { ...bomb.pos, y: bomb.pos.y + 1.2 }; }
+          return 'running';
+        }
+      }
+    }
     if (other) { const h = this.strategy.sites[bomb.site as SiteId]?.postPlant[0]; this.lookAt = h ? h.pos : null; this.moveTo(bomb.pos); if (d < 6) this.goal = null; return 'running'; }
     if (d > 1.7) { this.moveTo(bomb.pos); return 'running'; }
     this.lookAt = { ...bomb.pos };

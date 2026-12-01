@@ -23,6 +23,18 @@ export interface MapTheme {
 export interface Callout { name: string; rect: AABB }
 export interface Layer { base: number; wallH: number; grid: string[][] }
 
+/** Moving platform cycling between floor heights. Position is a pure function of match time (deterministic). */
+export interface ElevatorDef { id: number; x0: number; z0: number; x1: number; z1: number; stops: number[]; travel: number; wait: number }
+export function elevatorY(e: ElevatorDef, t: number): number {
+  const n = e.stops.length; const legs = (n - 1) * 2; const leg = e.travel + e.wait; const cyc = legs * leg;
+  let tt = ((t % cyc) + cyc) % cyc; const i = Math.floor(tt / leg); tt -= i * leg;
+  const seq = (k: number) => (k < n ? k : 2 * (n - 1) - k);
+  const a = e.stops[seq(i)], b = e.stops[seq((i + 1) % legs)];
+  if (tt < e.wait) return a;
+  const f = (tt - e.wait) / e.travel; const sm = f * f * (3 - 2 * f);
+  return a + (b - a) * sm;
+}
+
 export interface MapDef {
   id: string; name: string; description: string; theme: MapTheme;
   cell: number; cols: number; rows: number; layers: Layer[]; palette: Record<string, MaterialId>;
@@ -32,6 +44,7 @@ export interface MapDef {
   buyZones: { T: AABB; CT: AABB };
   callouts: Callout[];
   dmSpawns: Vec3[];
+  elevators: ElevatorDef[];
   /** Camera path for menu background flythrough */
   showcase: { pos: Vec3; look: Vec3 }[];
 }
@@ -50,6 +63,8 @@ export class MapBuilder {
   spawnRects: Partial<Record<'T' | 'CT', [number, number, number, number, number]>> = {};
   palette: Record<string, MaterialId>;
   showcase: { pos: Vec3; look: Vec3 }[] = [];
+  elevators: ElevatorDef[] = [];
+  roofMat: MaterialId | null = null;
 
   constructor(public id: string, public name: string, public description: string, public cols: number, public rows: number,
     public theme: MapTheme, palette: Partial<Record<string, MaterialId>>, public cell = 2, wallH = 7) {
@@ -103,6 +118,17 @@ export class MapBuilder {
     return this.box(cx - w / 2, y, cz - d / 2, cx + w / 2, y + h, cz + d / 2, mat);
   }
   deco(d: Decor): this { this.decor.push(d); return this; }
+  /** Fills cells of `to` above walls of `from` so building roofs are not walkable. */
+  capWalls(from: number, to: number): this {
+    const a = this.layers[from].grid, b = this.layers[to].grid;
+    for (let r = 0; r < this.rows; r++) for (let c = 0; c < this.cols; c++) if ('#MNH'.includes(a[r][c]) && b[r][c] === ' ') b[r][c] = '#';
+    return this;
+  }
+  /** Elevator shaft (grid cells), stops in meters. */
+  elevator(c0: number, r0: number, c1: number, r1: number, stops: number[], travel = 3, wait = 3): this {
+    const s = this.cell; this.elevators.push({ id: this.elevators.length, x0: c0 * s + 0.05, z0: r0 * s + 0.05, x1: (c1 + 1) * s - 0.05, z1: (r1 + 1) * s - 0.05, stops, travel, wait }); return this;
+  }
+  roofs(mat: MaterialId): this { this.roofMat = mat; return this; }
   cam(pos: Vec3, look: Vec3): this { this.showcase.push({ pos, look }); return this; }
   /** Center of a cell in meters. */
   at(c: number, r: number, y = 0): Vec3 { return { x: (c + 0.5) * this.cell, y, z: (r + 0.5) * this.cell }; }
@@ -140,9 +166,9 @@ export class MapBuilder {
           const top = base + layer.wallH;
           switch (ch) {
             case 'H': add(c, r, c1, r1, floorBottom, base + layer.wallH * 1.7, P.H); break;
-            case '#': case 'M': case 'N': add(c, r, c1, r1, floorBottom, top, P[ch]); break;
+            case '#': case 'M': case 'N': add(c, r, c1, r1, floorBottom, top, P[ch]); if (this.roofMat && li === this.layers.length - 1 && (c1 - c + 1) * (r1 - r + 1) >= 2) add(c, r, c1, r1, top, top + 0.3, this.roofMat, -0.15); break;
             case 'O': add(c, r, c1, r1, floorBottom, base + 4.2, P.O); break;
-            case '=': add(c, r, c1, r1, floorBottom, base + 3.2, P['=']); break;
+            case '=': add(c, r, c1, r1, floorBottom, base + 3.2, P['=']); if (this.roofMat) add(c, r, c1, r1, base + 3.2, base + 3.5, this.roofMat, -0.15); break;
             case '.': case ',': case ';': add(c, r, c1, r1, floorBottom, base, floorMat(ch)); break;
             case 'g': add(c, r, c1, r1, base - 0.12, base, P.g); break;
             case '_': add(c, r, c1, r1, floorBottom, base, floorMat('.')); add(c, r, c1, r1, base + 3.2, top, P.ceil); break;
@@ -186,7 +212,7 @@ export class MapBuilder {
       id: this.id, name: this.name, description: this.description, theme: this.theme, cell: s, cols: this.cols, rows: this.rows,
       layers: this.layers, palette: P, brushes, decor: this.decor,
       spawns: { T, CT }, bombsites: { A: this.sites.A, B: this.sites.B }, buyZones: { T: grow(sr('T'), 6), CT: grow(sr('CT'), 6) },
-      callouts: this.callouts, dmSpawns: dm, showcase: this.showcase,
+      callouts: this.callouts, dmSpawns: dm, showcase: this.showcase, elevators: this.elevators,
     };
   }
 }

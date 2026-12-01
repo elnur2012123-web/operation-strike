@@ -1,4 +1,6 @@
 import { AABB, Vec3, rayAabb } from './math';
+import type { ElevatorDef } from './maps/builder';
+import { elevatorY } from './maps/builder';
 
 /** Surface materials drive footstep audio, bullet penetration and rendering. */
 export type MaterialId =
@@ -26,6 +28,8 @@ const CELL = 4;
 /** Static collision world: AABB brushes in a uniform XZ spatial hash. */
 export class World {
   readonly brushes: Brush[];
+  /** Moving platforms (elevators). Updated by setTime; checked in every query in addition to the static grid. */
+  dynamic: (Brush & { elev: ElevatorDef })[] = [];
   private grid = new Map<number, Brush[]>();
   readonly bounds: AABB;
   private stamp = 0;
@@ -46,9 +50,15 @@ export class World {
     this.bounds = { min, max };
   }
 
+  addElevators(defs: ElevatorDef[]) {
+    for (const e of defs) this.dynamic.push({ id: 100000 + e.id, mat: 'metal_grate', elev: e, min: { x: e.x0, y: e.stops[0] - 0.25, z: e.z0 }, max: { x: e.x1, y: e.stops[0], z: e.z1 } });
+  }
+  setTime(t: number) { for (const d of this.dynamic) { const y = elevatorY(d.elev, t); d.min.y = y - 0.25; d.max.y = y; } }
+
   /** All brushes whose XZ footprint overlaps the box (deduplicated). */
   query(box: AABB, out: Brush[] = []): Brush[] {
     out.length = 0; const s = ++this.stamp;
+    for (const b of this.dynamic) if (b.min.x < box.max.x && b.max.x > box.min.x && b.min.y < box.max.y && b.max.y > box.min.y && b.min.z < box.max.z && b.max.z > box.min.z) out.push(b);
     for (let cx = Math.floor(box.min.x / CELL); cx <= Math.floor(box.max.x / CELL); cx++)
       for (let cz = Math.floor(box.min.z / CELL); cz <= Math.floor(box.max.z / CELL); cz++) {
         const arr = this.grid.get(key(cx, cz)); if (!arr) continue;
@@ -65,6 +75,7 @@ export class World {
   /** Nearest solid hit along a ray, or null. */
   raycast(o: Vec3, d: Vec3, maxDist: number): RayHit | null {
     let best: RayHit | null = null;
+    for (const b of this.dynamic) { const r = rayAabb(o, d, b, maxDist); if (r && r[0] >= 0 && (!best || r[0] < best.t)) best = { t: r[0], tExit: r[1], brush: b, normal: { x: 0, y: 0, z: 0 }, point: { x: 0, y: 0, z: 0 } }; }
     this.traverse(o, d, maxDist, (b) => {
       const r = rayAabb(o, d, b, best ? best.t : maxDist);
       if (r && r[0] >= 0 && (!best || r[0] < best.t)) best = { t: r[0], tExit: r[1], brush: b, normal: { x: 0, y: 0, z: 0 }, point: { x: 0, y: 0, z: 0 } };
@@ -76,6 +87,7 @@ export class World {
   /** Every brush crossed by the ray, sorted by entry distance (used for wall penetration). */
   raycastAll(o: Vec3, d: Vec3, maxDist: number): RayHit[] {
     const hits: RayHit[] = [];
+    for (const b of this.dynamic) { const r = rayAabb(o, d, b, maxDist); if (r && r[1] > 0) hits.push({ t: Math.max(0, r[0]), tExit: r[1], brush: b, normal: { x: 0, y: 0, z: 0 }, point: { x: 0, y: 0, z: 0 } }); }
     this.traverse(o, d, maxDist, (b) => {
       const r = rayAabb(o, d, b, maxDist);
       if (r && r[1] > 0) hits.push({ t: Math.max(0, r[0]), tExit: r[1], brush: b, normal: { x: 0, y: 0, z: 0 }, point: { x: 0, y: 0, z: 0 } });
@@ -95,6 +107,7 @@ export class World {
   /** Highest walkable surface under (x,z) at or below y. */
   groundHeight(x: number, z: number, y: number, radius = 0.05): number {
     let best = -Infinity;
+    for (const b of this.dynamic) if (x >= b.min.x - radius && x <= b.max.x + radius && z >= b.min.z - radius && z <= b.max.z + radius && b.max.y <= y + 0.01 && b.max.y > best) best = b.max.y;
     for (const b of this.query({ min: { x: x - radius, y: -1000, z: z - radius }, max: { x: x + radius, y: y + 0.01, z: z + radius } }, scratch2))
       if (b.max.y <= y + 0.01 && b.max.y > best) best = b.max.y;
     return best;

@@ -71,6 +71,14 @@ export function stepMovement(world: World, m: MoveState, cmd: UserCmd, maxSpeed:
   const b = cmd.buttons;
   m.footstep = false;
   m.landImpact = 0;
+  // resolve vertical overlap with moving platforms / slight penetrations: lift onto the surface
+  {
+    const hits = world.query(playerBox(m.pos, playerHeight(m)), tmp);
+    for (const b of hits) {
+      const dyn = (b as any).elev !== undefined;
+      if ((b.max.y - m.pos.y > 0 && b.max.y - m.pos.y < STEP_HEIGHT) || dyn) { m.pos.y = b.max.y + 1e-4; if (m.vel.y < 0) m.vel.y = 0; m.onGround = true; }
+    }
+  }
 
   // --- Crouch (check headroom before standing up) ---
   const wantDuck = (b & BTN.CROUCH) !== 0;
