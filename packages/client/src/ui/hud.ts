@@ -224,6 +224,11 @@ export class Hud {
     });
   }
 
+  private voiceEl = el('div', 'hud-voice');
+  voiceIndicator(names: string[], me: boolean) {
+    if (!this.voiceEl.parentElement) this.root.appendChild(this.voiceEl);
+    this.set(this.voiceEl, (me ? '<div class="me">🎙 You</div>' : '') + names.map((n) => `<div>🔊 ${n.replace(/[<>&]/g, '')}</div>`).join(''));
+  }
   renderRadio(show: boolean) {
     this.radio.classList.toggle('hidden', !show);
     this.radio.innerHTML = '<h4>RADIO</h4>' + RADIO_MSGS.map((m, i) => `<div><kbd>${i + 1}</kbd>${m}</div>`).join('');

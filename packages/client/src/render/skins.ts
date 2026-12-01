@@ -71,9 +71,13 @@ export function cosmeticMaterial(key: string): THREE.MeshStandardMaterial | unde
 }
 
 /** 2D preview image for item cards (weapon silhouette is drawn by the inventory). */
+const swatches = new Map<string, string>();
 export function finishSwatch(defId: string, wear = 0.05, seed = 1, size = 128): string {
   const def = CATALOG[defId] as any; if (!def?.finish) return '';
-  return paintFinish(def.finish, def.colors, seed, wear, size).toDataURL();
+  const key = `${defId}|${wear.toFixed(2)}|${seed}|${size}`;
+  let url = swatches.get(key);
+  if (!url) { url = paintFinish(def.finish, def.colors, seed, wear, size).toDataURL(); swatches.set(key, url); }
+  return url;
 }
 
 export function stickerCanvas(def: StickerDef, size = 128, t = 0): HTMLCanvasElement {

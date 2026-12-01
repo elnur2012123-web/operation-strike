@@ -16,6 +16,8 @@ await page.goto(URL);
 await page.waitForSelector('.menu', { timeout: 30000 });
 await page.waitForTimeout(1500);
 await page.screenshot({ path: `${OUT}/01-home.png` });
+if (await page.$('input[placeholder=Username]')) await page.click('button:has-text("Play Offline")');
+await page.waitForSelector('.topbar');
 await page.click('text=PLAY');
 await page.waitForTimeout(2500);
 if (mode !== 'competitive') await page.click(`.mode:has-text("${mode === 'practice' ? 'Practice' : mode === 'deathmatch' ? 'Deathmatch' : 'Casual'}")`);

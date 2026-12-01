@@ -11,6 +11,7 @@ import { Transport } from '../net/transport';
 import { audio } from '../audio/audio';
 import { settings } from '../settings';
 import { cosmeticMaterial } from '../render/skins';
+import { voice } from '../net/voice';
 void _inacc;
 
 interface InterpFrame { time: number; players: Map<number, PlayerSnap> }
@@ -93,6 +94,8 @@ export class GameClient {
       case 'chat': case 'teamchat': document.exitPointerLock(); this.hud.openChat(a === 'teamchat'); setTimeout(() => this.renderPause(), 0); this.hud.chatInput.addEventListener('blur', () => setTimeout(() => this.input.lock(), 50), { once: true }); break;
       case 'inspect': this.renderer.viewmodel.inspect(); audio.play('equip', { volume: 0.4 }); break;
       case 'radio': this.radioOpen = !this.radioOpen; this.hud.renderRadio(this.radioOpen); break;
+      case 'voice': if (settings.voiceMode === 'ptt') voice.setTalking(true); break;
+      case 'voice:up': if (settings.voiceMode === 'ptt') voice.setTalking(false); break;
     }
   }
 
@@ -108,13 +111,22 @@ export class GameClient {
         audio.startAmbient(this.map.theme.ambientSound);
         if (this.config.mode === 'practice') { this.hud.renderPractice((a, arg) => this.transport.send({ t: 'practice', action: a, arg })); this.hud.practice.classList.remove('hidden'); this.transport.send({ t: 'practice', action: 'botBehavior', arg: 'static' }); }
         this.hud.showBanner(this.map.name.toUpperCase(), modeLabel(this.config.mode), 'neutral', 3500);
+        this.startVoice();
         break;
-      case 'roster': this.roster.clear(); for (const r of m.roster) this.roster.set(r.id, r); break;
+      case 'roster': this.roster.clear(); for (const r of m.roster) this.roster.set(r.id, r); this.startVoice(); break;
       case 'snap': this.onSnapshot(m); break;
       case 'result': this.result = m.result; break;
       case 'error': this.hud.centerMsg(m.msg, 4000); break;
       case 'kicked': this.hud.centerMsg('Kicked: ' + m.reason, 6000); setTimeout(() => this.exit(), 3000); break;
     }
+  }
+
+  /** Voice with human teammates (remote matches only). */
+  private startVoice() {
+    if (this.transport.kind !== 'remote') return;
+    const myTeam = this.roster.get(this.me)?.team;
+    const mates = [...this.roster.values()].filter((r) => !r.bot && r.accountId && r.team === myTeam && r.id !== this.me);
+    voice.start(mates.map((r) => r.accountId!), Object.fromEntries(mates.map((r) => [r.accountId!, r.name])));
   }
 
   private onSnapshot(s: Snapshot) {
@@ -429,6 +441,10 @@ export class GameClient {
       const st = this.hudState(); st.camYaw = camYaw; st.spectating = specName;
       if (self && def && this.alive) { const w = self.slot === 'primary' ? self.primary : self.slot === 'secondary' ? self.secondary : undefined; if (w) st.predClip = Math.max(0, w[1] - this.predShots.length); }
       this.hud.update(st);
+      if (voice.active) {
+        for (const r of this.roster.values()) { if (!r.accountId || r.bot) continue; const m = this.models.get(r.id); const d = m ? m.root.position.distanceTo(cam.position) : 0; voice.setVolume(r.accountId, settings.proximityVoice ? Math.max(0.15, 1 - d / 45) : 1); }
+        this.hud.voiceIndicator(voice.speaking(), voice.talking);
+      }
     }
     this.updateTrajectory();
     this.renderer.render(showVm);
@@ -524,6 +540,7 @@ export class GameClient {
     document.exitPointerLock();
     this.input.enabled = false;
     this.transport.close();
+    voice.stop();
     audio.stopAmbient();
     for (const m of this.models.values()) this.renderer.dynamic.remove(m.root);
     this.renderer.dynamic.clear(); this.renderer.effects.clear();

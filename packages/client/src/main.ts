@@ -42,7 +42,9 @@ export class App {
     this.renderer = new Renderer(document.getElementById('gl') as HTMLCanvasElement);
     audio.volumes = settings.volume;
     this.renderer.loadMap(getMap('dustline'));
-    const loop = (t: number) => { if (this.menuLoop) { this.renderer.flythrough(1 / 60); this.renderer.render(false); requestAnimationFrame(loop); } };
+    const noBg = new URLSearchParams(location.search).has('nobg'); // static menu background for low-end machines / automated tests
+    let frames = 0;
+    const loop = () => { if (this.menuLoop) { if (!noBg || frames++ < 2) { this.renderer.flythrough(1 / 60); this.renderer.render(false); } requestAnimationFrame(loop); } };
     requestAnimationFrame(loop);
     addEventListener('pointerdown', () => audio.ensure(), { once: true });
     this.boot();
@@ -53,29 +55,33 @@ export class App {
     if (!session.user && api.online === null) await api.probe();
     if (api.online && !session.user && !session.guest) { this.showLogin(); return; }
     this.showMenu('home');
-    setTimeout(() => this.renderThumbs(), 300);
     if (session.user) this.social = new SocialPanel(this);
   }
 
   showLogin() {
-    this.clearUi();
-    this.menuEl = renderLogin(() => { this.social = session.user ? new SocialPanel(this) : null; this.showMenu('home'); setTimeout(() => this.renderThumbs(), 300); });
+    this.clearUi(); if (this.social) this.social.hidden = true;
+    this.menuEl = renderLogin(() => { if (this.social) this.social.hidden = false; this.social = session.user ? (this.social ?? new SocialPanel(this)) : null; this.showMenu('home'); });
     this.ui.appendChild(this.menuEl);
   }
 
-  /** Renders each map from its showcase camera into a thumbnail. */
+  private thumbBusy = false;
+  /** Renders map thumbnails from each showcase camera — one map per frame so the UI stays responsive. */
   renderThumbs() {
-    if (this.game) return;
-    const ids = MAP_IDS(); const cam = this.renderer.camera; const current = this.renderer.map;
-    for (const id of ids) {
-      if (this.thumbs[id]) continue;
+    if (this.game || this.thumbBusy) return;
+    const id = MAP_IDS().find((m) => !this.thumbs[m]); if (!id) return;
+    this.thumbBusy = true;
+    requestAnimationFrame(() => {
+      const current = this.renderer.map; const cam = this.renderer.camera;
       const m = getMap(id); this.renderer.loadMap(m);
       const s = m.showcase[0]; cam.position.set(s.pos.x, s.pos.y, s.pos.z); cam.lookAt(s.look.x, s.look.y, s.look.z); cam.fov = 70; cam.updateProjectionMatrix();
       this.renderer.render(false);
-      try { this.thumbs[id] = this.renderer.canvas.toDataURL('image/jpeg', 0.7); } catch { /* tainted canvas not possible here */ }
-    }
-    if (current) this.renderer.loadMap(current);
-    if (this.screen === 'play') this.showMenu('play');
+      try { this.thumbs[id] = this.renderer.canvas.toDataURL('image/jpeg', 0.7); } catch { /* not tainted */ }
+      if (current && !this.game) this.renderer.loadMap(current);
+      this.thumbBusy = false;
+      const img = document.querySelector(`.mapcard[data-map="${id}"] .thumb`) as HTMLElement | null;
+      if (img) img.outerHTML = `<img class="thumb" src="${this.thumbs[id]}" alt="">`;
+      setTimeout(() => this.renderThumbs(), 50);
+    });
   }
 
   clearUi() { this.menuEl?.remove(); this.menuEl = null; }
@@ -138,10 +144,11 @@ export class App {
     const mapGrid = h('div', { class: 'grid maps' });
     for (const id of MAP_IDS()) {
       const m = getMap(id); const on = p.maps.has(id);
-      mapGrid.append(h('button', { class: 'mapcard' + (on ? ' on' : ''), title: m.description, onclick: () => { if (p.mode === 'competitive' || p.mode === 'wingman') { if (on && p.maps.size > 1) p.maps.delete(id); else p.maps.add(id); } else { p.maps.clear(); p.maps.add(id); } audio.play('ui_click'); this.showMenu('play'); } },
-        this.thumbs[id] ? h('img', { src: this.thumbs[id], alt: m.name }) : h('div', { style: { height: '100%', background: '#1a2028' } }), h('div', { class: 'mn' }, m.name), h('div', { class: 'chk' }, on ? '✓' : '')));
+      mapGrid.append(h('button', { class: 'mapcard' + (on ? ' on' : ''), title: m.description, 'data-map': id, onclick: () => { if (p.mode === 'competitive' || p.mode === 'wingman') { if (on && p.maps.size > 1) p.maps.delete(id); else p.maps.add(id); } else { p.maps.clear(); p.maps.add(id); } audio.play('ui_click'); this.showMenu('play'); } },
+        this.thumbs[id] ? h('img', { class: 'thumb', src: this.thumbs[id], alt: m.name }) : h('div', { class: 'thumb', style: { height: '100%', background: '#1a2028' } }), h('div', { class: 'mn' }, m.name), h('div', { class: 'chk' }, on ? '✓' : '')));
     }
     c.append(mapGrid);
+    this.renderThumbs();
     // options
     const opts = h('div', { class: 'options', style: { marginTop: '22px' } });
     const diff = h('div', { class: 'diff' });
@@ -163,6 +170,23 @@ export class App {
     if (api.online && session.user && p.mode !== 'practice') bar.append(h('button', { class: 'btn', onclick: () => this.hostOnline() }, 'Host Online Server'));
     bar.append(h('button', { class: ranked ? 'btn' : 'btn primary', onclick: () => this.startLocal() }, ranked ? 'Play vs Bots (offline)' : 'Start'));
     c.append(bar);
+    if (api.online) this.renderServerBrowser(c);
+  }
+
+  private async renderServerBrowser(c: HTMLElement) {
+    const box = h('div', { class: 'card', style: { marginTop: '18px' } }, h('h3', {}, 'SERVER BROWSER'));
+    c.insertBefore(box, c.querySelector('.playbar'));
+    try {
+      const { servers } = await api.get('/api/servers');
+      if (!servers.length) { box.append(h('div', { class: 'screen-sub' }, 'No public servers right now. Host one with "Host Online Server".')); return; }
+      const tbl = h('table', { class: 'hist', html: '<tr><th>Name</th><th>Mode</th><th>Map</th><th>Players</th><th>Round</th><th></th></tr>' });
+      for (const s of servers) {
+        const tr = h('tr', { html: `<td>${s.password ? '🔒 ' : ''}${esc(s.name)}</td><td>${modeLabel(s.mode)}</td><td>${esc(getMap(s.map).name)}</td><td>${s.players}/${s.max} (+${s.bots} bots)</td><td>${s.round}</td>` });
+        tr.append(h('td', {}, h('button', { class: 'btn small', disabled: !session.user, onclick: () => { const pw = s.password ? prompt('Server password') ?? '' : undefined; this.joinServer(s.id, pw, this.play.team); } }, 'Join')));
+        tbl.append(tr);
+      }
+      box.append(tbl);
+    } catch (e: any) { box.append(h('div', { class: 'screen-sub' }, e.message)); }
   }
 
   private buildConfig(): MatchConfig {
@@ -186,6 +210,10 @@ export class App {
       this.joinServer(r.serverId, this.play.password || undefined);
     } catch (e: any) { toast(e.message, true); }
   }
+
+  /** Join a dedicated server using a signed ticket (matchmaking, party, reconnection). */
+  joinTicket(ticket: string) { this.launch(new WsTransport(api.wsUrl(`/ws/game?ticket=${encodeURIComponent(ticket)}`)), null); }
+  viewProfile(id: string) { this.showMenu('profile'); const c = this.menuEl?.querySelector('.content') as HTMLElement; if (c) { c.innerHTML = ''; renderProfile(c, this, id); } }
 
   async joinServer(serverId: string, password?: string, team?: Team) {
     const t = await api.post('/api/servers/' + serverId + '/ticket', { password, team }).catch((e: any) => { toast(e.message, true); return null; }) as any;
@@ -219,9 +247,10 @@ export class App {
     let removed = false;
     transport.onMessage((m) => { if (m.t === 'welcome' && !removed) { removed = true; setTimeout(() => loading.remove(), 250); } });
     transport.onClose((r) => { if (!removed) { removed = true; loading.remove(); toast('Connection failed: ' + r, true); this.game = null; this.showMenu('play'); } });
+    this.social?.render();
     this.game = new GameClient(this.renderer, this.ui, transport, {
       playerName: session.user?.username ?? session.guestName,
-      onExit: (result) => { this.game = null; this.showResults(result); },
+      onExit: (result) => { this.game = null; this.showResults(result); this.social?.render(); session.refresh().catch(() => {}); },
     });
     setTimeout(() => this.renderer.canvas.requestPointerLock?.(), 100);
   }
