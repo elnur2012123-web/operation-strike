@@ -74,7 +74,7 @@ export class App {
       const current = this.renderer.map; const cam = this.renderer.camera;
       const m = getMap(id); this.renderer.loadMap(m);
       const s = m.showcase[0]; cam.position.set(s.pos.x, s.pos.y, s.pos.z); cam.lookAt(s.look.x, s.look.y, s.look.z); cam.fov = 70; cam.updateProjectionMatrix();
-      this.renderer.render(false);
+      this.renderer.snapExposure(); this.renderer.render(false);
       try { this.thumbs[id] = this.renderer.canvas.toDataURL('image/jpeg', 0.7); } catch { /* not tainted */ }
       if (current && !this.game) this.renderer.loadMap(current);
       this.thumbBusy = false;

@@ -20,6 +20,7 @@ export function renderSettings(c: HTMLElement, app: App) {
   if (tab === 'video') {
     sel('Resolution / render scale', String(settings.renderScale), [['0.5', '50%'], ['0.75', '75%'], ['1', '100% (native)'], ['1.25', '125%'], ['1.5', '150%']], (v) => (settings.renderScale = +v));
     sel('Display mode', settings.fullscreen ? 'full' : 'win', [['win', 'Windowed'], ['full', 'Fullscreen']], (v) => { settings.fullscreen = v === 'full'; if (settings.fullscreen) document.documentElement.requestFullscreen?.().catch(() => {}); else if (document.fullscreenElement) document.exitFullscreen(); });
+    range('Brightness', settings.brightness ?? 1, 0.6, 1.5, 0.02, (v) => (settings.brightness = v), (v) => Math.round(v * 100) + '%');
     sel('Overall quality', settings.quality, [['low', 'Low'], ['medium', 'Medium'], ['high', 'High']], (v) => (settings.quality = v as any));
     sel('Texture quality', settings.textureQuality, [['low', 'Low'], ['medium', 'Medium'], ['high', 'High']], (v) => (settings.textureQuality = v as any));
     check('Shadows', settings.shadows, (v) => (settings.shadows = v));

@@ -5,6 +5,7 @@ export interface Settings {
   textureQuality: 'low' | 'medium' | 'high'; effectsQuality: 'low' | 'medium' | 'high';
   volume: { master: number; sfx: number; music: number; voice: number; ambient: number };
   crosshair: { style: 'classic' | 'dot' | 'cross-dot' | 'circle'; color: string; size: number; gap: number; thickness: number; outline: boolean; dynamic: boolean };
+  brightness: number;
   hudScale: number; hudColor: string; showFps: boolean; showNet: boolean; minimapZoom: number; minimapRotate: boolean;
   keys: Record<string, string>;
   voiceMode: 'ptt' | 'open' | 'off'; proximityVoice: boolean;
@@ -28,7 +29,7 @@ export const DEFAULT_SETTINGS: Settings = {
   quality: 'medium', shadows: true, renderScale: 1, fpsLimit: 0, vsync: true, fullscreen: false, textureQuality: 'high', effectsQuality: 'medium',
   volume: { master: 0.8, sfx: 1, music: 0.5, voice: 1, ambient: 0.6 },
   crosshair: { style: 'classic', color: '#4dff7a', size: 6, gap: 3, thickness: 2, outline: true, dynamic: true },
-  hudScale: 1, hudColor: '#e8edf2', showFps: true, showNet: true, minimapZoom: 1, minimapRotate: true,
+  brightness: 1, hudScale: 1, hudColor: '#e8edf2', showFps: true, showNet: true, minimapZoom: 1, minimapRotate: true,
   keys: { ...DEFAULT_KEYS }, voiceMode: 'ptt', proximityVoice: true,
 };
 

@@ -74,7 +74,7 @@ export class Renderer {
     this.composer.addPass(this.bloom);
     this.composer.addPass(new OutputPass());
     this.grade = new ShaderPass(GRADE_SHADER); this.grade.uniforms.tint.value = this.gradeTint;
-    this.grade.uniforms.saturation.value = 1.08; this.grade.uniforms.contrast.value = 1.06; this.grade.uniforms.vignette.value = settings.quality === 'low' ? 0 : 0.55;
+    this.grade.uniforms.saturation.value = 1.1; this.grade.uniforms.contrast.value = 1.12; this.grade.uniforms.vignette.value = settings.quality === 'low' ? 0 : 0.55;
     this.composer.addPass(this.grade);
     this.fxaa = new ShaderPass(FXAAShader);
     if (settings.quality === 'high') { this.smaa = new SMAAPass(size.x, size.y); this.composer.addPass(this.smaa); this.fxaa.enabled = false; } else this.smaa = null;
@@ -82,6 +82,7 @@ export class Renderer {
   }
 
   applyQuality() {
+    this.applyBrightness();
     const pr = Math.min(devicePixelRatio, settings.quality === 'high' ? 2 : 1.25) * settings.renderScale * (settings.quality === 'low' ? 0.8 : 1);
     this.gl.setPixelRatio(pr);
     this.gl.shadowMap.enabled = settings.shadows && settings.quality !== 'low';
@@ -122,17 +123,19 @@ export class Renderer {
     u['mieCoefficient'].value = 0.003; u['mieDirectionalG'].value = 0.85; u['sunPosition'].value.copy(sunDir);
     const envScene = new THREE.Scene(); const skyCopy = new Sky(); skyCopy.scale.setScalar(1000); (skyCopy.material as THREE.ShaderMaterial).uniforms = u; envScene.add(skyCopy);
     this.envRT?.dispose(); this.envRT = this.pmrem.fromScene(envScene, 0.02);
-    this.scene.environment = this.envRT.texture; (this.scene as any).environmentIntensity = 0.55;
+    this.scene.environment = this.envRT.texture; (this.scene as any).environmentIntensity = 0.42;
     this.scene.background = null;
-    this.scene.fog = new THREE.FogExp2(th.fog, 0.6 / th.fogFar);
-    this.hemi.color.set(th.hemiSky); this.hemi.groundColor.set(th.hemiGround); this.hemi.intensity = th.hemiIntensity * 0.55;
+    // haze takes the fog hue but stays below scene brightness so distance reads as depth, not glare
+    const fogCol = new THREE.Color(th.fog).multiplyScalar(0.78);
+    this.scene.fog = new THREE.FogExp2(fogCol, 0.45 / th.fogFar);
+    this.hemi.color.set(th.hemiSky); this.hemi.groundColor.set(th.hemiGround); this.hemi.intensity = th.hemiIntensity * 0.4;
     const W = map.cols * map.cell, D = map.rows * map.cell; const center = new THREE.Vector3(W / 2, 0, D / 2);
     this.sun.color.set(th.sunColor); this.sun.intensity = th.sunIntensity * 1.1;
     this.sun.position.copy(center).addScaledVector(sunDir, 150); this.sun.target.position.copy(center);
     const ext = Math.max(W, D) * 0.75;
     Object.assign(this.sun.shadow.camera, { left: -ext, right: ext, top: ext, bottom: -ext, near: 10, far: 400 });
     this.sun.shadow.camera.updateProjectionMatrix(); this.sun.shadow.bias = -0.0003; this.sun.shadow.normalBias = 0.025; this.sun.shadow.radius = 3;
-    this.gl.toneMappingExposure = 0.85;
+    this.baseExposure = MAP_EXPOSURE[map.id] ?? 0.7; this.gl.toneMappingExposure = this.baseExposure; this.lumT = 0;
     this.viewmodel.setLighting(th.hemiSky, th.hemiGround, th.hemiIntensity, this.envRT.texture, sunDir, th.sunColor);
     // elevator platforms (animated from match time)
     this.elevators = map.elevators.map((e) => {
@@ -149,6 +152,25 @@ export class Renderer {
     this.gl.shadowMap.needsUpdate = true;
   }
 
+  private baseExposure = 0.7;
+  // ---- automatic exposure (eye adaptation): measure log-average scene luminance on a tiny HDR target
+  private lumRT = new THREE.WebGLRenderTarget(48, 27, { type: THREE.HalfFloatType, depthBuffer: true });
+  private lumBuf = new Uint16Array(48 * 27 * 4);
+  private lumT = 0; private targetExposure = 0.7; private lastFrameT = performance.now();
+  /** Scene "key": linear luminance the log-average is mapped to. Brightness setting scales it. */
+  private get key() { return 0.175 * Math.max(0.5, Math.min(1.6, settings.brightness ?? 1)); }
+  private measureExposure(): number {
+    const prevTarget = this.gl.getRenderTarget(); const vmVis = this.dynamic.visible;
+    this.gl.setRenderTarget(this.lumRT); this.gl.clear(); this.gl.render(this.scene, this.camera); this.gl.setRenderTarget(prevTarget); this.dynamic.visible = vmVis;
+    this.gl.readRenderTargetPixels(this.lumRT, 0, 0, 48, 27, this.lumBuf);
+    let sum = 0, n = 0; const h = THREE.DataUtils.fromHalfFloat;
+    for (let i = 0; i < this.lumBuf.length; i += 4) { const L = 0.2126 * h(this.lumBuf[i]) + 0.7152 * h(this.lumBuf[i + 1]) + 0.0722 * h(this.lumBuf[i + 2]); if (!Number.isFinite(L)) continue; sum += Math.log(0.0005 + L); n++; }
+    const avg = n ? Math.exp(sum / n) : 0.18;
+    return Math.max(0.18, Math.min(2.4, this.key / avg));
+  }
+  /** Immediately adapt (used for thumbnails and after loading a map). */
+  snapExposure() { this.targetExposure = this.measureExposure(); this.gl.toneMappingExposure = this.targetExposure; }
+  applyBrightness() { this.lumT = 0; }
   updateElevators(t: number) { for (const o of this.elevators) o.position.y = elevatorY(o.userData.elev, t); }
 
   /** Slow cinematic camera through the map's showcase points (menu background). */
@@ -167,11 +189,18 @@ export class Renderer {
     const t0 = performance.now();
     this.vmPass.enabled = withViewmodel;
     this.dressingUpdate?.(performance.now() / 1000);
+    const now = performance.now(); const dt = Math.min(0.25, (now - this.lastFrameT) / 1000); this.lastFrameT = now;
+    if (now - this.lumT > 350) { this.lumT = now; this.targetExposure = this.measureExposure(); }
+    const cur = this.gl.toneMappingExposure; const k = 1 - Math.exp(-dt * (this.targetExposure > cur ? 1.6 : 3.0)); // adapt faster to bright light, like the eye
+    this.gl.toneMappingExposure = cur + (this.targetExposure - cur) * k;
     this.composer.render();
     this.frameMs = performance.now() - t0;
-    this.frames++; const now = performance.now(); if (now - this.fpsT > 500) { this.fps = (this.frames * 1000) / (now - this.fpsT); this.frames = 0; this.fpsT = now; }
+    this.frames++; const t1 = performance.now(); if (t1 - this.fpsT > 500) { this.fps = (this.frames * 1000) / (t1 - this.fpsT); this.frames = 0; this.fpsT = t1; }
   }
 }
+
+/** Exposure calibrated per map so average screen luminance lands in a balanced mid range. */
+const MAP_EXPOSURE: Record<string, number> = { dustline: 0.6, mirage: 0.6, nuclear: 0.68, vertical: 0.82, inferno: 0.66 };
 
 const GRADE_SHADER = {
   uniforms: { tDiffuse: { value: null }, tint: { value: new THREE.Vector3(1, 1, 1) }, saturation: { value: 1 }, contrast: { value: 1 }, vignette: { value: 0.5 } },
