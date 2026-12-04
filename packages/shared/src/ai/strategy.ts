@@ -1,17 +1,20 @@
 import { Team } from '../constants';
 import { AABB, Vec3, vdist } from '../math';
 import type { MatchSim } from '../sim/match';
-import { NavGraph } from './nav';
+import { NavGraph, NavPoint } from './nav';
 import { World } from '../world';
 import { MapDef } from '../maps';
 
 export type SiteId = 'A' | 'B';
 export interface HoldSpot { pos: Vec3; look: Vec3; entry: number }
-export interface Route { via: string; viaPos: Vec3; length: number; path: Vec3[]; entry: Vec3; staging: Vec3 }
+/** `lift`: the route rides an elevator; `viaPos` is then the boarding point (platform center at the start stop). */
+export interface Route { via: string; viaPos: Vec3; length: number; path: Vec3[]; entry: Vec3; staging: Vec3; lift?: { elev: number; from: number; to: number } }
 export interface SiteInfo { id: SiteId; box: AABB; center: Vec3; routes: Route[]; holds: HoldSpot[]; plantSpots: Vec3[]; postPlant: HoldSpot[] }
 export interface MapStrategy { sites: Record<SiteId, SiteInfo>; tSpawn: Vec3; ctSpawn: Vec3 }
 
 const cache = new Map<string, MapStrategy>();
+/** Drops cached map analyses so the next match re-rolls hold spots (used by the balance script). */
+export function resetMapStrategies() { cache.clear(); }
 const center = (b: AABB): Vec3 => ({ x: (b.min.x + b.max.x) / 2, y: b.min.y + 0.5, z: (b.min.z + b.max.z) / 2 });
 const inBox = (p: Vec3, b: AABB, m = 0) => p.x >= b.min.x - m && p.x <= b.max.x + m && p.z >= b.min.z - m && p.z <= b.max.z + m && p.y >= b.min.y - 1 && p.y <= b.max.y + 1;
 
@@ -31,18 +34,21 @@ export function mapStrategy(map: MapDef, world: World, nav: NavGraph): MapStrate
     if (!direct) throw new Error(`${map.id}: site ${id} unreachable from T spawn`);
     const directLen = nav.pathLength(direct);
     const routes: Route[] = [];
-    const addRoute = (via: string, viaPos: Vec3, path: Vec3[]) => {
+    const addRoute = (via: string, viaPos: Vec3, path: Vec3[], lift?: Route['lift']) => {
       // entry: first path point inside the (expanded) site; staging: a point ~10m before entry
       let ei = path.findIndex((p) => inBox(p, box, 3)); if (ei < 0) ei = path.length - 1;
       const entry = path[ei];
       let si = ei; let acc = 0;
       while (si > 0 && acc < 11) { acc += vdist(path[si], path[si - 1]); si--; }
-      routes.push({ via, viaPos, length: nav.pathLength(path), path, entry, staging: path[si] });
+      // lift routes stage at the door before boarding; never stage on a platform (it leaves)
+      if (lift) si = Math.max(0, path.findIndex((p) => (p as NavPoint).elev !== undefined) - 1);
+      while (si > 0 && (path[si] as NavPoint).elev !== undefined) si--;
+      routes.push({ via, viaPos, length: nav.pathLength(path), path, entry, staging: path[si], lift });
     };
     addRoute('direct', siteCenter, direct);
     for (const co of map.callouts) {
       if (/Spawn|Bombsite/.test(co.name)) continue;
-      const vp = nav.nodeAt(center(co.rect)); if (!vp) continue;
+      const vp = nav.nodeAt(center(co.rect)); if (!vp || vp.elev !== undefined) continue;
       if (vdist(vp, siteCenter) < 8) continue;
       const a = nav.findPath(tSpawn, vp), b = nav.findPath(vp, siteCenter);
       if (!a || !b) continue;
@@ -53,6 +59,19 @@ export function mapStrategy(map: MapDef, world: World, nav: NavGraph): MapStrate
       let ei = path.findIndex((p) => inBox(p, box, 3)); if (ei < 0) ei = path.length - 1;
       if (routes.some((r) => vdist(r.entry, path[ei]) < 6)) continue;
       addRoute(co.name, { x: vp.x, y: vp.y, z: vp.z }, path);
+    }
+    // lift routes: walk to the elevator's lowest stop, ride to the stop on the site's floor, walk onto the site
+    for (const e of map.elevators) {
+      const ids = nav.elevNodes[e.id]; if (!ids) continue;
+      let to = 0; e.stops.forEach((y, k) => { if (Math.abs(y - siteCenter.y) < Math.abs(e.stops[to] - siteCenter.y)) to = k; });
+      if (to === 0 || Math.abs(e.stops[to] - siteCenter.y) > 1) continue;
+      const bottom = nav.nodes[ids[0]], top = nav.nodes[ids[to]];
+      const a = nav.findPath(tSpawn, bottom), b = nav.findPath(top, siteCenter);
+      if (!a || !b || a[a.length - 1].elev !== e.id) continue;
+      const path: Vec3[] = [...a, { x: top.x, y: top.y, z: top.z, elev: e.id, stop: to } as NavPoint, ...b.slice(1)];
+      // only worth a dedicated attacker when the ride is a real shortcut (it splits the team)
+      if (nav.pathLength(path) > directLen * 0.75) continue;
+      addRoute('Lift', { x: bottom.x, y: bottom.y, z: bottom.z }, path, { elev: e.id, from: 0, to });
     }
     // the CT-side approach is also an "entry" defenders don't need to watch; ignore
     // hold spots: nodes near the site with cover and sight to at least one T entry

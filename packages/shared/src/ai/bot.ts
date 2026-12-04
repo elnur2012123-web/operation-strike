@@ -8,6 +8,8 @@ import { inaccuracy, simulateGrenadePath } from '../sim/combat';
 import { BotProfile, PROFILES } from './difficulty';
 import { Action, BTNode, Condition, Selector, Sequence, Status } from './bt';
 import { HoldSpot, MapStrategy, SiteId, TeamBrain, mapStrategy, teamBrain } from './strategy';
+import type { NavPoint } from './nav';
+import { elevatorCycle, elevatorState, elevatorTrip } from '../maps/builder';
 
 export interface BotController {
   think(dt: number): UserCmd;
@@ -28,7 +30,7 @@ export class Bot implements BotController {
   prof: BotProfile; seq = 0;
   aimYaw = 0; aimPitch = 0; errYaw = 0; errPitch = 0;
   target: Target | null = null;
-  path: Vec3[] | null = null; pathIdx = 0; goal: Vec3 | null = null; repathAt = 0; stuckSince = 0; lastPos: Vec3 = { x: 0, y: 0, z: 0 }; lastProgress = 0;
+  path: NavPoint[] | null = null; pathIdx = 0; elevWaitSince = -1; avoidElevUntil = 0; rodeLift = false; goal: Vec3 | null = null; repathAt = 0; stuckSince = 0; lastPos: Vec3 = { x: 0, y: 0, z: 0 }; lastProgress = 0;
   buttons = 0; slotReq = 0; subReq: number | undefined;
   lookAt: Vec3 | null = null; alertUntil = 0;
   hold: HoldSpot | null = null; bought = false; nextPerceive = 0; lastHear = 0;
@@ -49,7 +51,7 @@ export class Bot implements BotController {
   private rand() { return this.sim.rng(); }
 
   // ------------------------------------------------------------------ lifecycle hooks
-  onSpawn() { this.aimYaw = this.p.yaw; this.aimPitch = 0; this.target = null; this.path = null; this.goal = null; this.hold = null; this.throwPlan = null; this.bought = false; this.stage = 'setup'; this.usedUtilThisRound = 0; }
+  onSpawn() { this.elevWaitSince = -1; this.avoidElevUntil = 0; this.rodeLift = false; this.aimYaw = this.p.yaw; this.aimPitch = 0; this.target = null; this.path = null; this.goal = null; this.hold = null; this.throwPlan = null; this.bought = false; this.stage = 'setup'; this.usedUtilThisRound = 0; }
   onRoundStart() {
     const b = this.brain;
     if (b.round !== this.sim.roundNum) b.reset(this.sim, this.strategy, this.prof.coordination);
@@ -339,17 +341,25 @@ export class Bot implements BotController {
       const route = site.routes[b.routeOf.get(p.id) ?? 0] ?? site.routes[0];
       const timeLeft = sim.phaseEnd - t;
       b.execute ||= t >= b.executeAt || timeLeft < 50 || b.freshIntel(t, 3).some((i) => vdist(i.pos, site.center) < 18 && i.seen);
+      // a lift rider leaves early so the ride ends as the team executes, instead of arriving late and alone
+      const liftEarly = !!route.lift && !b.execute && t + elevatorTrip(sim.map.elevators[route.lift.elev], t, route.lift.from, route.lift.to) + 2 >= b.executeAt;
       if (this.stage === 'setup' || this.stage === 'staging') {
-        if (!b.execute && this.prof.coordination > 0.25) {
+        if (!b.execute && !liftEarly && this.prof.coordination > 0.25) {
           this.stage = 'staging';
           if (this.moveTo(route.staging, false, 1.5) === 'success') { this.lookAt = { ...route.entry, y: route.entry.y + 1.5 }; this.holdIdle(); }
           return 'running';
         }
         this.stage = 'execute';
-        if (this.prof.coordination > 0.6 && b.lastRadio < t - 3) this.radio(`Execute ${b.site}! Go go go!`);
+        if (!liftEarly && this.prof.coordination > 0.6 && b.lastRadio < t - 3) this.radio(`Execute ${b.site}! Go go go!`);
       }
       // execute: push through the entry onto the site, clearing hold spots
       const hold = site.holds[(this.seed >>> 4) % site.holds.length];
+      // lift route: board at the bottom first; once riding, the planner carries on through the shaft
+      if (route.lift && !this.rodeLift) {
+        const e = sim.map.elevators[route.lift.elev];
+        if (sim.nav.elevatorAt(p.move.pos) === e && Math.abs(p.move.pos.y - elevatorState(e, t).y) < 0.4) this.rodeLift = true;
+        else { this.moveTo(route.viaPos, false, 0.3); return 'running'; }
+      }
       if (vdist(p.move.pos, route.entry) > 4 && sim.siteAt(p.move.pos) !== b.site) { this.moveTo(route.entry); this.lookAt = { ...site.center, y: site.center.y + 1.5 }; }
       else { if (this.moveTo(hold.pos, false, 1) === 'success') { this.lookAt = { ...route.entry, y: route.entry.y + 1.5 }; this.holdIdle(); } }
       return 'running';
@@ -463,18 +473,58 @@ export class Bot implements BotController {
     if (Math.hypot(goal.x - p.move.pos.x, goal.z - p.move.pos.z) < arrive && Math.abs(goal.y - p.move.pos.y) < 1.5) { this.path = null; return 'success'; }
     if (!this.goal || vdist(this.goal, goal) > 1.5 || !this.path || sim.time > this.repathAt) {
       this.goal = { ...goal };
-      this.path = sim.nav.findPath(p.move.pos, goal, this.seed, 0.25);
+      this.path = sim.nav.findPath(p.move.pos, goal, this.seed, 0.25, sim.time < this.avoidElevUntil ? (n) => (n.elev !== undefined ? 500 : 0) : undefined, sim.time);
       this.pathIdx = 1; this.repathAt = sim.time + 4 + this.rand() * 2;
       if (!this.path) { this.moveToward(goal); return 'running'; }
     }
     const path = this.path;
-    while (this.pathIdx < path.length - 1 && Math.hypot(path[this.pathIdx].x - p.move.pos.x, path[this.pathIdx].z - p.move.pos.z) < 0.6) this.pathIdx++;
+    // an elevator waypoint counts as reached only at its floor height (its x/z is the same at every stop)
+    while (this.pathIdx < path.length - 1 && Math.hypot(path[this.pathIdx].x - p.move.pos.x, path[this.pathIdx].z - p.move.pos.z) < 0.6
+      && (path[this.pathIdx].elev === undefined || Math.abs(path[this.pathIdx].y - p.move.pos.y) < 0.35 || path[this.pathIdx + 1].elev === path[this.pathIdx].elev)) this.pathIdx++;
     const wp = path[Math.min(this.pathIdx, path.length - 1)];
+    if (this.elevatorStep(path)) return 'running';
     this.moveToward(wp);
     // sneak when enemies may be close
     if (walk || (this.prof.walkWhenClose && this.brain.freshIntel(sim.time, 4).some((i) => vdist(i.pos, p.move.pos) < 14))) this.buttons |= BTN.WALK;
     if (!this.lookAt) { const ahead = path[Math.min(this.pathIdx + 1, path.length - 1)]; this.lookAt = { x: ahead.x, y: ahead.y + EYE_HEIGHT, z: ahead.z }; if (vdist(ahead, p.move.pos) < 1.5) this.lookAt = { x: wp.x, y: wp.y + EYE_HEIGHT, z: wp.z }; }
     return 'running';
+  }
+
+  /**
+   * Elevator handling for the current path. Returns true when it has taken over movement this tick:
+   * waiting at the landing until the platform is parked at this floor, stepping on, standing still in the
+   * middle while it rides, and only stepping off once it is parked at the destination floor.
+   */
+  private elevatorStep(path: NavPoint[]): boolean {
+    const sim = this.sim, p = this.p, pos = p.move.pos, nav = sim.nav;
+    const wp = path[Math.min(this.pathIdx, path.length - 1)], prev = path[this.pathIdx - 1];
+    const onShaft = nav.elevatorAt(pos);
+    const e = wp.elev !== undefined ? sim.map.elevators[wp.elev] : onShaft;
+    if (!e) return false;
+    const st = elevatorState(e, sim.time);
+    const center = { x: (e.x0 + e.x1) / 2, y: st.y, z: (e.z0 + e.z1) / 2 };
+    const riding = !!onShaft && Math.abs(pos.y - st.y) < 0.4;
+    // while riding or waiting at the door, don't let a repath or the stuck detector interrupt
+    const hold = () => { this.repathAt = Math.max(this.repathAt, sim.time + 1); this.lastProgress = sim.time; this.lastPos = { ...pos }; return true; };
+    if (riding) {
+      // parked at the floor of the next (non-elevator) waypoint: walk off
+      if (wp.elev === undefined && st.stop >= 0 && Math.abs(wp.y - st.y) < 0.35 && st.waitLeft > 0.3) return false;
+      if (Math.hypot(center.x - pos.x, center.z - pos.z) > 0.5) this.moveToward(center);
+      if (!this.lookAt) this.lookAt = { x: wp.x, y: wp.y + EYE_HEIGHT, z: wp.z };
+      return hold();
+    }
+    if (onShaft) return false; // in the shaft but not on the platform (fell in): plain movement / repath
+    if (wp.elev === undefined) return false;
+    // boarding: only step in while the platform is parked here with time to spare
+    if (st.stop === wp.stop && st.waitLeft > 1.0) { this.elevWaitSince = -1; this.moveToward(center); this.lookAt ??= { x: center.x, y: center.y + EYE_HEIGHT, z: center.z }; return hold(); }
+    // give up on a lift that never lets us on (crowded door, blocked): take the stairs for a while
+    if (this.elevWaitSince < 0 || sim.time - this.elevWaitSince > 60) this.elevWaitSince = sim.time;
+    if (sim.time - this.elevWaitSince > elevatorCycle(e) * 1.5) { this.elevWaitSince = -1; this.avoidElevUntil = sim.time + 30; this.path = null; this.repathAt = 0; return false; }
+    // otherwise wait at the landing (the waypoint before the shaft) facing the door
+    const spot = prev && prev.elev === undefined ? prev : pos;
+    if (Math.hypot(spot.x - pos.x, spot.z - pos.z) > 0.4) this.moveToward(spot);
+    this.lookAt ??= { x: center.x, y: wp.y + EYE_HEIGHT, z: center.z };
+    return hold();
   }
 
   moveToward(pt: Vec3) {

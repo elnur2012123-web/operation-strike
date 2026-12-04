@@ -35,6 +35,34 @@ export function elevatorY(e: ElevatorDef, t: number): number {
   return a + (b - a) * sm;
 }
 
+/**
+ * Seconds from time t until a passenger who boards at stop `from` (only while the platform is parked there
+ * with at least `board` seconds left) is parked at stop `to`. Exact for the deterministic schedule.
+ */
+export function elevatorTrip(e: ElevatorDef, t: number, from: number, to: number, board = 1.0): number {
+  const cyc = elevatorCycle(e), dt = 0.1;
+  let tt = t;
+  for (; tt < t + cyc; tt += dt) { const s = elevatorState(e, tt); if (s.stop === from && s.waitLeft > board) break; }
+  tt += 0.6; // step on
+  for (const end = tt + cyc; tt < end; tt += dt) { const s = elevatorState(e, tt); if (s.stop === to) break; }
+  return tt - t;
+}
+
+/** Full cycle length of an elevator in seconds. */
+export function elevatorCycle(e: ElevatorDef): number { return (e.stops.length - 1) * 2 * (e.travel + e.wait); }
+
+/**
+ * Elevator state at time t: platform height, the stop index it is parked at (-1 while moving) and how
+ * many seconds it stays parked there. Used by bots to decide when to board and when to step off.
+ */
+export function elevatorState(e: ElevatorDef, t: number): { y: number; stop: number; waitLeft: number } {
+  const n = e.stops.length; const legs = (n - 1) * 2; const leg = e.travel + e.wait; const cyc = legs * leg;
+  let tt = ((t % cyc) + cyc) % cyc; const i = Math.floor(tt / leg); tt -= i * leg;
+  const stop = i < n ? i : 2 * (n - 1) - i;
+  if (tt < e.wait) return { y: e.stops[stop], stop, waitLeft: e.wait - tt };
+  return { y: elevatorY(e, t), stop: -1, waitLeft: 0 };
+}
+
 export interface MapDef {
   id: string; name: string; description: string; theme: MapTheme;
   cell: number; cols: number; rows: number; layers: Layer[]; palette: Record<string, MaterialId>;
