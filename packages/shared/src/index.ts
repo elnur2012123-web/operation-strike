@@ -4,6 +4,7 @@ export * from './world';
 export * from './movement';
 export * from './weapons';
 export * from './protocol';
+export * from './net/snapcodec';
 export * from './maps';
 export * from './sim/types';
 export * from './sim/hitbox';

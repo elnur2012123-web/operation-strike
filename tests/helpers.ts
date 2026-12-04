@@ -1,3 +1,4 @@
+import { SNAP_CODEC_VERSION, SnapshotDecoder } from '../packages/shared/src/index';
 import { execSync, spawn } from 'node:child_process';
 import { mkdtempSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -19,11 +20,17 @@ export class Client {
     const wait = (pred: (m: any) => boolean, ms = 5000) => new Promise<any>((res, rej) => { const hit = msgs.find(pred); if (hit) return res(hit); waiters.push([pred, res]); setTimeout(() => rej(new Error('timeout waiting for social msg')), ms); });
     return new Promise((res, rej) => { ws.onopen = () => res({ ws, msgs, wait }); ws.onerror = () => rej(new Error('ws error')); });
   }
-  game(ticket: string): Promise<{ ws: WebSocket; msgs: any[]; wait: (pred: (m: any) => boolean, ms?: number) => Promise<any> }> {
-    const ws = new WebSocket(this.base.replace('http', 'ws') + '/ws/game?ticket=' + encodeURIComponent(ticket)); const msgs: any[] = []; const waiters: [(m: any) => boolean, (m: any) => void][] = [];
-    ws.onmessage = (e) => { const m = JSON.parse(e.data as string); if (m.t !== 'snap' || msgs.filter((x) => x.t === 'snap').length < 50) msgs.push(m); for (const w of [...waiters]) if (w[0](m)) { waiters.splice(waiters.indexOf(w), 1); w[1](m); } };
+  /** `binary` opts in to binary delta snapshots (as the browser client does); `frames` then counts the binary frames. */
+  game(ticket: string, o: { binary?: boolean } = {}): Promise<{ ws: WebSocket; msgs: any[]; frames: { n: number; bytes: number }; wait: (pred: (m: any) => boolean, ms?: number) => Promise<any> }> {
+    const ws = new WebSocket(this.base.replace('http', 'ws') + '/ws/game?ticket=' + encodeURIComponent(ticket) + (o.binary ? '&snap=' + SNAP_CODEC_VERSION : '')); const msgs: any[] = []; const waiters: [(m: any) => boolean, (m: any) => void][] = [];
+    ws.binaryType = 'arraybuffer'; const dec = new SnapshotDecoder(); const frames = { n: 0, bytes: 0 };
+    ws.onmessage = (e) => {
+      let m: any;
+      if (typeof e.data === 'string') m = JSON.parse(e.data);
+      else { const b = new Uint8Array(e.data as ArrayBuffer); frames.n++; frames.bytes += b.length; m = dec.decode(b); }
+      if (m.t !== 'snap' || msgs.filter((x) => x.t === 'snap').length < 50) msgs.push(m); for (const w of [...waiters]) if (w[0](m)) { waiters.splice(waiters.indexOf(w), 1); w[1](m); } };
     const wait = (pred: (m: any) => boolean, ms = 8000) => new Promise<any>((res, rej) => { const hit = msgs.find(pred); if (hit) return res(hit); waiters.push([pred, res]); setTimeout(() => rej(new Error('timeout waiting for game msg')), ms); });
-    return new Promise((res, rej) => { ws.onopen = () => res({ ws, msgs, wait }); ws.onerror = () => rej(new Error('game ws error')); });
+    return new Promise((res, rej) => { ws.onopen = () => res({ ws, msgs, frames, wait }); ws.onerror = () => rej(new Error('game ws error')); });
   }
 }
 

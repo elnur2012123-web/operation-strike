@@ -118,6 +118,12 @@ for (const b of backends) {
       expect((await guest.post(`/api/servers/${s.id}/ticket`, { password: 'nope' })).status).toBe(403);
       const t = await guest.post(`/api/servers/${s.id}/ticket`, { password: 'hunter22', team: Team.CT }); expect(t.status).toBe(200);
       const g = await guest.game(t.data.ticket); const w = await g.wait((m) => m.t === 'welcome'); expect(w.config.maxRounds).toBe(24); g.ws.close();
+      // a client that opts in gets binary delta snapshots it can decode; JSON clients are unaffected
+      const t2 = await host.post(`/api/servers/${s.id}/ticket`, { password: 'hunter22', team: Team.T }); expect(t2.status).toBe(200);
+      const gb = await host.game(t2.data.ticket, { binary: true }); const wb = await gb.wait((m) => m.t === 'welcome');
+      const snap = await gb.wait((m) => m.t === 'snap' && m.self && m.players.some((p: any) => p.id === wb.you));
+      expect(gb.frames.n).toBeGreaterThan(0); expect(snap.round.phase).toBeTruthy();
+      gb.ws.close();
       expect((await guest.get('/api/leaderboards/5v5')).status).toBe(200); expect((await guest.get('/api/leaderboards/level')).data.rows.length).toBeGreaterThan(0);
     });
 

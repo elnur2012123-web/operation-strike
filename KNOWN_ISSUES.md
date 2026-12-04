@@ -31,8 +31,9 @@ Honest list of what is incomplete, approximate or unverified. Severity: **High**
 * **Med — Anti-cheat is heuristic.** There are server-side protections (authoritative simulation, input sanitization,
   visibility culling, rate limits, statistical flags in `match_logs`) and no client/kernel anti-cheat. See
   ARCHITECTURE §5.
-* **Low — Snapshots are JSON.** About 2–6 KB per snapshot for 10 players at 32 Hz. Delta compression or binary encoding
-  is a future optimization.
+* **Low — Events inside snapshots are still JSON.** Snapshots are binary deltas (see ARCHITECTURE, "Snapshot
+  encoding"), but the `events` list in each one is carried as a JSON string. It is small on average and
+  grows during firefights (shot traces). A per-event binary schema would shrink those peaks.
 * **Low — The match ready-check is automatic.** Found matches are joined immediately. Absent players' seats are
   bot-piloted until they connect.
 * **Low — Admin and moderation have no UI.** Reports are stored and readable via `/api/admin/reports` for accounts in

@@ -1,4 +1,4 @@
-import type { ClientMsg, ServerMsg } from '@os/shared';
+import { SNAP_CODEC_VERSION, SnapshotDecoder, type ClientMsg, type ServerMsg } from '@os/shared';
 
 /** Abstracts the link to an authoritative simulation: a remote dedicated server or a local worker. */
 export interface Transport {
@@ -38,13 +38,17 @@ export class WsTransport implements Transport {
   private queue: string[] = [];
   private bytesIn = 0; private bytesOut = 0; private lastStat = performance.now();
   private lastSnapTick = -1; private expected = 0; private received = 0;
+  private snaps = new SnapshotDecoder();
   stats = { rtt: 0, loss: 0, jitter: 0, inKbps: 0, outKbps: 0 };
   constructor(url: string) {
-    this.ws = new WebSocket(url);
+    // opt in to binary delta snapshots; servers that predate them ignore the parameter and send JSON
+    this.ws = new WebSocket(url + (url.includes('?') ? '&' : '?') + 'snap=' + SNAP_CODEC_VERSION);
+    this.ws.binaryType = 'arraybuffer';
     this.ws.onopen = () => { for (const q of this.queue) this.ws.send(q); this.queue = []; };
     this.ws.onmessage = (e) => {
-      this.bytesIn += (e.data as string).length;
-      const m = JSON.parse(e.data) as ServerMsg;
+      let m: ServerMsg;
+      if (typeof e.data === 'string') { this.bytesIn += e.data.length; m = JSON.parse(e.data) as ServerMsg; }
+      else { const bin = new Uint8Array(e.data as ArrayBuffer); this.bytesIn += bin.length; try { m = this.snaps.decode(bin); } catch (err) { console.warn('[net] dropped snapshot frame:', (err as Error).message); return; } }
       if (m.t === 'snap') { if (this.lastSnapTick >= 0) { this.expected += Math.max(1, Math.round((m.tick - this.lastSnapTick) / 2)); this.received++; } this.lastSnapTick = m.tick; }
       if (m.t === 'pong') { const rtt = performance.now() - m.ts; this.stats.jitter = this.stats.jitter * 0.8 + Math.abs(rtt - this.stats.rtt) * 0.2; this.stats.rtt = this.stats.rtt ? this.stats.rtt * 0.7 + rtt * 0.3 : rtt; }
       const now = performance.now();
