@@ -3,7 +3,7 @@ import { DEG, Vec3, clamp, hash32, mulberry32, rayAabb, segmentSphereLength, vdi
 import { UserCmd, eyePos } from '../movement';
 import { MATERIAL_INFO } from '../world';
 import { GRENADES, GrenadeType, WEAPONS, WeaponDef } from '../weapons';
-import { HITGROUP_MULT, HitGroup, hitboxes, playerBounds } from './hitbox';
+import { HITGROUP_MULT, HitGroup, hitboxes, playerBounds, rayObb } from './hitbox';
 import type { MatchSim } from './match';
 import { SimPlayer } from './types';
 
@@ -204,8 +204,8 @@ export function traceBullet(sim: MatchSim, shooter: SimPlayer, origin: Vec3, dir
     if (!rw.alive) continue;
     if (!rayAabb(origin, dir, playerBounds(rw.pos, rw.duck), range)) continue;
     let best: PlayerHit | null = null;
-    for (const hb of hitboxes(rw.pos, rw.duck)) {
-      const r = rayAabb(origin, dir, hb.box, range);
+    for (const hb of hitboxes(rw.pos, rw.duck, rw.yaw)) {
+      const r = rayObb(origin, dir, hb.box, range);
       if (r && (!best || r[0] < best.t)) best = { t: r[0], p: o, g: hb.g };
     }
     if (best) pHits.push(best);
@@ -257,8 +257,8 @@ function meleeAttack(sim: MatchSim, p: SimPlayer, heavy: boolean, interpTick?: n
     for (const o of sim.players.values()) {
       if (o === p || !o.alive) continue;
       const rw = sim.rewound(o, interpTick);
-      for (const hb of hitboxes(rw.pos, rw.duck)) {
-        const r = rayAabb(eye, dir, hb.box, maxT);
+      for (const hb of hitboxes(rw.pos, rw.duck, rw.yaw)) {
+        const r = rayObb(eye, dir, hb.box, maxT);
         if (r && (!hitPlayer || r[0] < hitPlayer.t)) hitPlayer = { o, t: r[0], g: hb.g };
       }
     }
