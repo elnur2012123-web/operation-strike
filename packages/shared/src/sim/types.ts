@@ -64,7 +64,7 @@ export interface SimPlayer {
   lastDamageTime: number; lastAttacker: number; diedAt: number; deathPos?: Vec3; killedBy?: number;
   cmdQueue: UserCmd[]; lastCmd: UserCmd; lastSeq: number;
   cosmetics: Cosmetics;
-  history: { tick: number; x: number; y: number; z: number; duck: number; alive: boolean }[];
+  history: { tick: number; x: number; y: number; z: number; duck: number; yaw: number; alive: boolean }[];
   spawnProtectUntil: number; afkSince: number;
   ping: number;
   botDifficulty?: BotDifficulty;

@@ -426,7 +426,7 @@ export class MatchSim {
     }
     // lag compensation history
     for (const p of this.players.values()) {
-      p.history.push({ tick: this.tick, x: p.move.pos.x, y: p.move.pos.y, z: p.move.pos.z, duck: p.move.duck, alive: p.alive });
+      p.history.push({ tick: this.tick, x: p.move.pos.x, y: p.move.pos.y, z: p.move.pos.z, duck: p.move.duck, yaw: p.yaw, alive: p.alive });
       if (p.history.length > HISTORY_TICKS) p.history.shift();
     }
     updateProjectiles(this, dt);
@@ -598,17 +598,17 @@ export class MatchSim {
 
   // ------------------------------------------------------------------ lag compensation
   /** Position of a player at a (fractional) past tick, clamped to 200ms of rewind. */
-  rewound(p: SimPlayer, tick: number | undefined): { pos: Vec3; duck: number; alive: boolean } {
-    if (tick === undefined || p.history.length === 0) return { pos: p.move.pos, duck: p.move.duck, alive: p.alive };
+  rewound(p: SimPlayer, tick: number | undefined): { pos: Vec3; duck: number; yaw: number; alive: boolean } {
+    if (tick === undefined || p.history.length === 0) return { pos: p.move.pos, duck: p.move.duck, yaw: p.yaw, alive: p.alive };
     const t = clamp(tick, this.tick - Math.round(0.2 * TICK_RATE), this.tick);
     const h = p.history;
     for (let i = h.length - 1; i > 0; i--) {
       if (h[i - 1].tick <= t) {
         const a = h[i - 1], b = h[i]; const f = b.tick === a.tick ? 0 : clamp((t - a.tick) / (b.tick - a.tick), 0, 1);
-        return { pos: { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f, z: a.z + (b.z - a.z) * f }, duck: a.duck + (b.duck - a.duck) * f, alive: a.alive && p.alive };
+        return { pos: { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f, z: a.z + (b.z - a.z) * f }, duck: a.duck + (b.duck - a.duck) * f, yaw: a.yaw + wrapAngle(b.yaw - a.yaw) * f, alive: a.alive && p.alive };
       }
     }
-    const o = h[0]; return { pos: { x: o.x, y: o.y, z: o.z }, duck: o.duck, alive: o.alive && p.alive };
+    const o = h[0]; return { pos: { x: o.x, y: o.y, z: o.z }, duck: o.duck, yaw: o.yaw, alive: o.alive && p.alive };
   }
 
   // ------------------------------------------------------------------ networking views
