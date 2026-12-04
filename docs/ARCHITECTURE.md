@@ -36,6 +36,7 @@ packages/
     ranking.ts         # Elo-style team rating, 18 rank tiers, seasons
     progression.ts     # XP/levels, level rewards, daily/weekly challenges, achievements, season track
     protocol.ts        # client <-> server messages, snapshot format
+    net/snapcodec.ts   # binary delta encoding of snapshots (per-connection baseline)
     maps/              # MapBuilder DSL + five maps
     sim/match.ts       # MatchSim: rounds, economy, bomb, spawns, buy, lag-comp history, snapshots, culling
     sim/combat.ts      # firing, recoil, spread, hitscan + penetration, melee, damage/armor, grenades, fire, smoke
@@ -76,6 +77,12 @@ packages/client/e2e/   # Playwright: offline smoke + online two-player flow
   visible (multi-point line of sight incl. velocity lead), within 6 m, or recently fired — a wallhack cannot
   reveal data that is never sent. Dead players only see what their spectated teammate sees. Enemy health,
   money and bomb carrier are hidden.
+* **Snapshot encoding**: clients that connect with `snap=1` get each snapshot as a binary frame encoded
+  against the previous frame on that socket (`net/snapcodec.ts`). Changed fields are flagged in a bitmask,
+  entities are matched to their previous entry by id, and on-grid numbers travel as varint grid-step
+  deltas; anything else is a raw float64, so decoding is exact. A full keyframe goes out every 128 frames
+  (4 s) as a safety net. In bot matches this is about 50–175 bytes per snapshot on average, versus
+  1.2–3.3 KB of JSON. Clients that do not ask for it still get JSON; the local worker passes objects.
 * **Prediction**: the client runs the same `stepMovement` for its own player, keeps unacknowledged commands,
   and on each snapshot resets to the authoritative state and replays them; positional error is smoothed.
   Weapon fire is predicted for feel (muzzle flash, recoil, sound); hits/damage are always server-decided.

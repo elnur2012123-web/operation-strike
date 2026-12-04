@@ -1,8 +1,12 @@
 import type { WebSocket } from 'ws';
-import { BOT_NAMES, Bot, ClientMsg, Cosmetics, MatchConfig, MatchSim, Team, TICK_DT, type Queue } from '@os/shared';
+import { BOT_NAMES, Bot, ClientMsg, Cosmetics, MatchConfig, MatchSim, SnapshotEncoder, Team, TICK_DT, type Queue } from '@os/shared';
 import { AntiCheat } from './anticheat';
 
-export interface Conn { ws: WebSocket; accountId: string; name: string; playerId: number; msgCount: number; msgWindow: number; lastPing: number }
+export interface Conn {
+  ws: WebSocket; accountId: string; name: string; playerId: number; msgCount: number; msgWindow: number; lastPing: number;
+  /** Set when the client asked for binary delta snapshots; otherwise snapshots go out as JSON. */
+  snapEnc?: SnapshotEncoder;
+}
 export interface RoomOpts {
   id: string; name: string; config: MatchConfig; passwordHash?: string; publicListing: boolean; ranked: boolean; queue: Queue | null; hostId?: string;
   /** Matchmade/party rooms: accounts pre-assigned to teams (they are seated before connecting). */
@@ -43,7 +47,7 @@ export class GameRoom {
   }
 
   /** Attaches a socket for an authenticated account. Reuses the seat on reconnection. */
-  attach(ws: WebSocket, accountId: string, name: string, team: Team | undefined, cosmetics: Cosmetics) {
+  attach(ws: WebSocket, accountId: string, name: string, team: Team | undefined, cosmetics: Cosmetics, opts: { binarySnaps?: boolean } = {}) {
     let pid = this.seats.get(accountId);
     for (const c of this.conns) if (c.accountId === accountId) { c.ws.close(4000, 'Connected from another session'); this.conns.delete(c); }
     if (pid === undefined || !this.sim.players.has(pid)) {
@@ -56,7 +60,7 @@ export class GameRoom {
       pid = p.id; this.seats.set(accountId, pid);
     } else { this.sim.players.get(pid)!.cosmetics = cosmetics; }
     this.sim.setConnected(pid, true);
-    const conn: Conn = { ws, accountId, name, playerId: pid, msgCount: 0, msgWindow: Date.now(), lastPing: Date.now() };
+    const conn: Conn = { ws, accountId, name, playerId: pid, msgCount: 0, msgWindow: Date.now(), lastPing: Date.now(), snapEnc: opts.binarySnaps ? new SnapshotEncoder() : undefined };
     this.conns.add(conn);
     this.send(conn, { t: 'welcome', you: pid, config: this.sim.cfg, roster: this.sim.roster(), tickRate: 64, serverTick: this.sim.tick, matchId: this.id });
     this.broadcast({ t: 'roster', roster: this.sim.roster() });
@@ -112,7 +116,12 @@ export class GameRoom {
   private flush() {
     const events = this.sim.takeEvents();
     const roster = events.some((e) => e.e === 'kill' || e.e === 'round_start' || e.e === 'halftime' || e.e === 'round_end');
-    for (const c of this.conns) this.send(c, this.sim.snapshot(c.playerId, events));
+    for (const c of this.conns) {
+      if (c.ws.readyState !== 1) continue;
+      const snap = this.sim.snapshot(c.playerId, events);
+      // binary frames are deltas against the previous frame on this socket (WebSocket keeps them in order)
+      if (c.snapEnc) c.ws.send(c.snapEnc.encode(snap)); else c.ws.send(JSON.stringify(snap));
+    }
     if (roster) this.broadcast({ t: 'roster', roster: this.sim.roster() });
   }
   private send(c: Conn, m: any) { if (c.ws.readyState === 1) c.ws.send(JSON.stringify(m)); }

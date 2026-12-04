@@ -3,7 +3,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
-import { Team, modePreset, MAP_IDS, BotDifficulty, CATALOG } from '@os/shared';
+import { Team, modePreset, MAP_IDS, BotDifficulty, CATALOG, SNAP_CODEC_VERSION } from '@os/shared';
 import { Router, HttpError, str } from './http';
 import { MemoryStore } from './store/memory';
 import { PostgresStore } from './store/postgres';
@@ -132,7 +132,9 @@ export async function startServer(o: ServerOptions = {}) {
         if (!t || !room || room.ended || !acc || acc.banned) { socket.write('HTTP/1.1 401 Unauthorized\r\n\r\n'); socket.destroy(); return; }
         const team = room.opts.config.mode === 'deathmatch' ? undefined : t.team;
         const cos = await inventory.cosmeticsFor(acc.id, (room.seats.has(acc.id) ? room.sim.players.get(room.seats.get(acc.id)!)?.team : team) === Team.T ? 'T' : 'CT');
-        wss.handleUpgrade(req, socket, head, (ws) => { room.attach(ws, acc.id, acc.username, team, cos); social.setPresence(acc.id, { status: 'in_match', detail: room.opts.config.mapId }); });
+        // clients that understand the binary snapshot codec ask for it; anyone else keeps getting JSON
+        const binarySnaps = url.searchParams.get('snap') === String(SNAP_CODEC_VERSION);
+        wss.handleUpgrade(req, socket, head, (ws) => { room.attach(ws, acc.id, acc.username, team, cos, { binarySnaps }); social.setPresence(acc.id, { status: 'in_match', detail: room.opts.config.mapId }); });
       } else if (url.pathname === '/ws/social') {
         const acc = await accounts.authenticate(url.searchParams.get('token') ?? '');
         if (!acc) { socket.write('HTTP/1.1 401 Unauthorized\r\n\r\n'); socket.destroy(); return; }
