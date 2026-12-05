@@ -41,9 +41,15 @@ Honest list of what is incomplete, approximate or unverified. Severity: **High**
 
 ## Gameplay
 * **Low — Hitboxes are axis-aligned.** They do not rotate with player yaw, which is slightly generous on diagonal angles.
-* **Low — Elevators are not used by bots.** Bots path via stairs. Falling down an open shaft causes fall damage by design.
-* **Low — Bot balance varies.** Over three-match samples per map, round wins stayed within about 45–55% on four maps;
-  Old Quarter is slightly CT-favoured (18–22). Expert bots can feel very precise at long range.
+* **Low — Bot elevator use is simple.** Bots plan rides from the lift schedule, wait at the door, ride and step off,
+  and on Skyframe one attacker takes the lift to B when it is a real shortcut. They do not fight from the platform
+  or use the lift to rotate as defenders. Falling down an open shaft causes fall damage by design.
+* **Low — Bot balance varies.** Measure with `npx tsx scripts/balance.ts <map> [matches] [seed] [difficulty]`
+  (round wins by side and by attacked site). Over 32 bot matches (difficulty 3 and 4): Old Quarter 53% T (A 45%,
+  B 61%); Skyframe 49% T with bots riding the lift (64 matches; T still win more on A than on B). Expert bots
+  can feel very precise at long range.
+* **Low — Defender hold spots use an unseeded random.** `mapStrategy` breaks ties with `Math.random()` once per
+  process, so bot matches are not fully reproducible from the seed. The balance script re-rolls them per match.
 * **Low — The first-person viewmodel uses a separate render pass.** It cannot receive world shadows.
 * **Low — Post-processing cost.** GTAO ambient occlusion and bloom are enabled on Medium/High quality. On weak GPUs,
   use the Low preset, which disables them.

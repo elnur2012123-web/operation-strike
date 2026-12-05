@@ -53,6 +53,8 @@ export function buildSkyframe() {
   m.rect(20, 4, 25, 10, '.', L2).callout('Roof Deck', 20, 4, 25, 10, F * 2);
   m.rect(4, 6, 19, 11, '.', L2).callout('Skybridge', 4, 6, 19, 11, F * 2);
   m.cellAt(9, 8, 'C', L2).cellAt(15, 9, 'c', L2);
+  // attacker cover on the open top floor between the west stairs and B
+  m.cellAt(21, 7, 'C', L2).cellAt(13, 7, 'C', L2).cellAt(17, 10, 'c', L2).cellAt(12, 10, 'c', L2);
   m.rect(3, 12, 13, 22, ',', L2).site('B', 3, 12, 13, 22, F * 2).callout('B Site', 3, 12, 13, 22, F * 2);
   m.cellAt(6, 15, 'C', L2).cellAt(7, 15, 'C', L2).cellAt(10, 19, 'c', L2).cellAt(4, 21, 'o', L2).rect(9, 13, 10, 13, 'w', L2);
   m.rect(14, 10, 25, 21, '.', L2).rect(16, 12, 23, 19, ' ', L2);

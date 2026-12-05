@@ -3,7 +3,7 @@ import { MapBuilder } from './builder';
 /**
  * MAP 05 — OLD QUARTER. Original European hill-village layout.
  * T spawn SW, CT spawn NE. B (Chapel Square, NW) via the long Olive Lane or the Cloister/Scaffold Yard from Market Square.
- * A (Fountain Courtyard, E) via the covered Tenements, the Arch from Market Square, or the Archive (CT).
+ * A (Fountain Courtyard, E) via the covered Tenements or Garden Passage off Low Street, the Arch from Market Square, or the Archive (CT).
  */
 export function buildOldQuarter() {
   const m = new MapBuilder('oldquarter', 'Old Quarter', 'Sun-drenched hill village. Olive lanes, cloisters and a chapel square under terracotta roofs.', 48, 48, {
@@ -28,7 +28,7 @@ export function buildOldQuarter() {
   m.cellAt(15, 30, 'o');
   m.rect(10, 19, 15, 23, '.').callout('Lane Bend', 10, 19, 15, 23);
   m.cellAt(11, 21, 'c');
-  m.rect(10, 15, 12, 18, '.').rect(10, 15, 12, 15, 'D').callout('Chapel Arch', 10, 15, 12, 18);
+  m.rect(10, 15, 11, 18, '.').rect(10, 15, 11, 15, 'D').callout('Chapel Arch', 10, 15, 11, 18);
   // Mid — Market Square
   m.rect(18, 22, 28, 32, '.').callout('Market Square', 18, 22, 28, 32);
   m.cellAt(22, 26, 'C').cellAt(23, 26, 'c').cellAt(26, 30, 'c').cellAt(19, 29, 'o').rect(21, 31, 23, 31, 'w');
@@ -43,6 +43,11 @@ export function buildOldQuarter() {
   m.rect(28, 36, 31, 40, '_').rect(29, 33, 30, 35, '_').rect(29, 30, 31, 32, '_').rect(28, 30, 28, 35, '#').callout('Tenements', 28, 30, 31, 40);
   m.rect(29, 24, 31, 27, 'D').callout('Arch', 29, 24, 31, 27);
   m.rect(38, 14, 42, 23, '_').callout('Archive', 38, 14, 42, 23);
+  // Garden Passage: a second covered T approach into A from the east end of Low Street (splits the CT hold)
+  m.rect(32, 38, 35, 39, '_').rect(34, 36, 35, 37, 'D').callout('Garden Passage', 32, 36, 35, 39);
+  m.cellAt(36, 34, 'c');
+  // narrow the Archive mouth so defenders leaving it cannot see straight down the site
+  m.rect(38, 22, 40, 23, '#');
   // CT routes
   m.rect(16, 4, 35, 6, '.').callout('Ridge Road', 16, 4, 35, 6);
   m.cellAt(21, 5, 'c').cellAt(30, 4, 'o');
@@ -52,6 +57,8 @@ export function buildOldQuarter() {
   m.rect(16, 12, 22, 14, ';').callout('Scaffold Yard', 16, 12, 22, 14);
   m.rect(19, 15, 22, 21, '.').callout('Cloister', 19, 15, 22, 21);
   m.cellAt(20, 13, 'C').cellAt(21, 18, 'c');
+  // B defender help: narrower Chapel Arch and Cloister mouth, and crate stacks breaking the straight line from the Arch to the Chapel Steps
+  m.cellAt(10, 9, 'C').cellAt(11, 9, 'C').cellAt(10, 12, 'C').rect(19, 21, 20, 21, '#');
 
   // decor
   const P = m.at.bind(m);

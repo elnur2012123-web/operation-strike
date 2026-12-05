@@ -26,7 +26,7 @@ export function mapWorld(mapId: string): { map: MapDef; world: World; nav: () =>
   const entry = e;
   let world = entry.world;
   if (map.elevators.length) { world = new World(map.brushes); world.addElevators(map.elevators); }
-  return { map, world, nav: () => (entry.nav ??= new NavGraph(entry.world)) };
+  return { map, world, nav: () => (entry.nav ??= new NavGraph(entry.world, map.elevators)) };
 }
 
 /**

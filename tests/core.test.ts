@@ -174,6 +174,35 @@ describe('bots', () => {
   });
 });
 
+describe('elevators', () => {
+  const lobby = { x: 11, y: 8.8, z: 49 }; // Skyframe lift lobby, floor 3, next to the shaft
+  it('nav plans through the lift when the schedule makes it faster, and via stairs when it does not', () => {
+    const { map, nav } = mapWorld('skyframe'); const g = nav();
+    const e = map.elevators[0]; const door = { x: 19.5, y: 0, z: 46.5 };
+    const uses = (t: number) => g.findPath(door, lobby, 0, 0, undefined, t)!.some((p) => p.elev !== undefined);
+    expect(uses(0)).toBe(true);                 // parked at the ground floor right now
+    expect(uses(3.5)).toBe(false);              // just left: a full cycle wait is slower than the stairs
+    const path = g.findPath(door, lobby, 0, 0, undefined, 0)!;
+    const ride = path.filter((p) => p.elev === e.id).map((p) => p.stop);
+    expect(ride).toEqual([0, 2]);
+  });
+  it('a bot waits for the platform, rides it up and steps off at the right floor', () => {
+    const s = new MatchSim(modePreset('practice', 'skyframe', { seed: 3 }));
+    class Rider extends Bot { think() { this.buttons = 0; this.lookAt = null; if (s.time > 19) this.moveTo(lobby); // leave spawn so the lift is due back at the ground floor as we arrive (t = 24)
+       return { seq: ++this.seq, buttons: this.buttons, yaw: this.aimYaw, pitch: 0, slot: 0, interpTick: s.tick }; } }
+    s.botFactory = (sim, p) => new Rider(sim, p);
+    const id = s.addPlayer('Rider', { team: Team.T, bot: true })!.id; s.start();
+    const e = s.map.elevators[0]; let rode = false, fell = false, reached = false;
+    for (let i = 0; i < 64 * 90 && !reached; i++) {
+      s.step(); const p = s.players.get(id)!; const q = p.move.pos;
+      if (!p.alive || p.hp < 100) fell = true;
+      if (q.x > e.x0 && q.x < e.x1 && q.z > e.z0 && q.z < e.z1 && q.y > 1) rode = true;
+      if (Math.abs(q.y - lobby.y) < 0.3 && Math.hypot(q.x - lobby.x, q.z - lobby.z) < 1.5) reached = true;
+    }
+    expect(reached).toBe(true); expect(rode).toBe(true); expect(fell).toBe(false);
+  });
+});
+
 describe('cosmetics', () => {
   it('catalog is large and every skin references a real weapon', () => {
     const items = Object.values(CATALOG);
