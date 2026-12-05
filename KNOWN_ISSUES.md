@@ -46,8 +46,8 @@ Honest list of what is incomplete, approximate or unverified. Severity: **High**
   or use the lift to rotate as defenders. Falling down an open shaft causes fall damage by design.
 * **Low — Bot balance varies.** Measure with `npx tsx scripts/balance.ts <map> [matches] [seed] [difficulty]`
   (round wins by side and by attacked site). Over 32 bot matches (difficulty 3 and 4): Old Quarter 53% T (A 45%,
-  B 61%); Skyframe about 42–47% T since bots started using the lift (about 51% before). Expert bots can feel
-  very precise at long range.
+  B 61%); Skyframe 49% T with bots riding the lift (64 matches; T still win more on A than on B). Expert bots
+  can feel very precise at long range.
 * **Low — Defender hold spots use an unseeded random.** `mapStrategy` breaks ties with `Math.random()` once per
   process, so bot matches are not fully reproducible from the seed. The balance script re-rolls them per match.
 * **Low — The first-person viewmodel uses a separate render pass.** It cannot receive world shadows.
