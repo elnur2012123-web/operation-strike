@@ -43,7 +43,8 @@ Honest list of what is incomplete, approximate or unverified. Severity: **High**
 * **Low — Hitboxes are axis-aligned.** They do not rotate with player yaw, which is slightly generous on diagonal angles.
 * **Low — Elevators are not used by bots.** Bots path via stairs. Falling down an open shaft causes fall damage by design.
 * **Low — Bot balance varies.** Over three-match samples per map, round wins stayed within about 45–55% on four maps;
-  Old Quarter is slightly CT-favoured (18–22). Expert bots can feel very precise at long range.
+  Old Quarter is slightly CT-favoured (18–22). Bot reaction, turn speed, field of view and hearing are capped at
+  human levels (fastest reaction 0.2 s, Expert ~0.32 s), so Expert bots are strong but beatable.
 * **Low — The first-person viewmodel uses a separate render pass.** It cannot receive world shadows.
 * **Low — Post-processing cost.** GTAO ambient occlusion and bloom are enabled on Medium/High quality. On weak GPUs,
   use the Low preset, which disables them.

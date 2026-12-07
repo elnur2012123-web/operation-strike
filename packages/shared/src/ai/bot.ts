@@ -1,11 +1,11 @@
-import { BTN, EYE_HEIGHT, Team, TICK_DT } from '../constants';
+import { BOMB, BTN, EYE_HEIGHT, Team, TICK_DT } from '../constants';
 import { DEG, Vec3, clamp, hashString, vdist, viewDir, wrapAngle, yawPitchTo } from '../math';
 import { UserCmd, eyePos } from '../movement';
 import { GRENADES, GrenadeType, WEAPONS } from '../weapons';
 import type { MatchSim } from '../sim/match';
 import type { SimPlayer } from '../sim/types';
 import { inaccuracy, simulateGrenadePath } from '../sim/combat';
-import { BotProfile, PROFILES } from './difficulty';
+import { BotProfile, MIN_REACTION, PROFILES } from './difficulty';
 import { Action, BTNode, Condition, Selector, Sequence, Status } from './bt';
 import { HoldSpot, MapStrategy, SiteId, TeamBrain, mapStrategy, teamBrain } from './strategy';
 
@@ -106,7 +106,9 @@ export class Bot implements BotController {
       const to = { x: (chest.x - eye.x) / d, y: (chest.y - eye.y) / d, z: (chest.z - eye.z) / d };
       const ang = Math.acos(clamp(fwd.x * to.x + fwd.y * to.y + fwd.z * to.z, -1, 1)) / DEG;
       const tracking = this.target?.id === o.id;
-      if (ang > (tracking ? 150 : this.prof.fov / 2) && d > 2.5) continue;
+      // a target already being tracked can be followed a little past the cone edge (the bot is turning
+      // toward it), but never behind the bot: no awareness a player wouldn't have
+      if (ang > this.prof.fov / 2 + (tracking ? 25 : 0) && d > 2.5) continue;
       const vis = (sim.world.lineOfSight(eye, head) || sim.world.lineOfSight(eye, chest)) && !sim.smokeBlocked(eye, chest);
       if (!vis) continue;
       this.brain.report(o.id, o.move.pos, t, true);
@@ -117,15 +119,26 @@ export class Bot implements BotController {
       if (!this.target || this.target.id !== o.id && (t - this.target.lastSeen > 0.3 || best.d < vdist(p.move.pos, this.target.pos) * 0.6)) {
         const expected = this.lookAt && vdist(this.lookAt, o.move.pos) < 6;
         const ang = this.angleTo(eyePos(o.move));
-        const react = this.prof.reaction * (expected ? 0.65 : 1) * (0.8 + this.rand() * 0.45) * (1 + Math.min(1, ang / 90) * 0.5);
+        const react = Math.max(MIN_REACTION, this.prof.reaction * (expected ? 0.8 : 1) * (0.85 + this.rand() * 0.5) * (1 + Math.min(1, ang / 90) * 0.6));
         this.target = { id: o.id, acquireAt: t + react, lastSeen: t, pos: { ...o.move.pos }, head: this.rand() < this.prof.headshot };
         const err = this.prof.aimError * (0.6 + this.rand() * 0.8) * (1 + Math.min(1.5, Math.hypot(o.move.vel.x, o.move.vel.z) / 4));
         const a = this.rand() * Math.PI * 2; this.errYaw = Math.cos(a) * err * DEG; this.errPitch = Math.sin(a) * err * 0.6 * DEG;
         this.crouchSpray = this.prof.counterStrafe && this.rand() < 0.3 && best.d > 12;
         this.radioSpot(o);
-      } else if (this.target.id === o.id) { this.target.lastSeen = t; this.target.pos = { ...o.move.pos }; }
+      } else if (this.target.id === o.id) {
+        // the enemy reappeared after breaking line of sight: a human needs a moment to re-acquire
+        const gap = t - this.target.lastSeen;
+        if (gap > 0.35) {
+          this.target.acquireAt = Math.max(this.target.acquireAt, t + Math.max(MIN_REACTION * 0.75, this.prof.reaction * 0.55 * (0.85 + this.rand() * 0.4)));
+          const err = this.prof.aimError * 0.6 * (0.6 + this.rand() * 0.8);
+          const a = this.rand() * Math.PI * 2; this.errYaw += Math.cos(a) * err * DEG; this.errPitch += Math.sin(a) * err * 0.6 * DEG;
+        }
+        this.target.lastSeen = t; this.target.pos = { ...o.move.pos };
+      }
     }
     if (this.target && (t - this.target.lastSeen > 1.4 || !sim.players.get(this.target.id)?.alive)) this.target = null;
+    // hands aren't perfectly steady: a little aim wander that never fully settles
+    if (this.target) { const j = this.prof.aimError * 0.07 * DEG; this.errYaw += (this.rand() - 0.5) * j; this.errPitch += (this.rand() - 0.5) * j * 0.6; }
 
     // hearing
     for (const s of sim.sounds) {
@@ -134,7 +147,7 @@ export class Bot implements BotController {
       if (src && !sim.isEnemy(p, src)) continue;
       if (s.player === -1 && s.team === p.team) continue;
       const d = vdist(s.pos, p.move.pos);
-      if (d > s.radius * this.prof.hearing) continue;
+      if (d > s.radius * Math.min(1, this.prof.hearing)) continue;
       if (src) this.brain.report(src.id, s.pos, s.time, false);
       if (!this.target) { this.alertUntil = t + 2.5; this.heardPos = { ...s.pos }; }
     }
@@ -169,6 +182,7 @@ export class Bot implements BotController {
   // ------------------------------------------------------------------ behavior tree
   private buildTree(): BTNode<Bot> {
     return Selector<Bot>('root',
+      Sequence('escape', Condition('inDanger', (b) => b.dangerEscape()), Action('flee', (b) => b.flee())),
       Sequence('throw', Condition('hasPlan', (b) => !!b.throwPlan), Action('executeThrow', (b) => b.executeThrow())),
       Sequence('combat', Condition('hasTarget', (b) => !!b.target), Action('engage', (b) => b.engage())),
       Sequence('blind', Condition('isBlind', (b) => b.sim.time < b.p.flashStart + b.p.flashDur - 0.6), Action('blindRetreat', (b) => b.blindRetreat())),
@@ -188,7 +202,9 @@ export class Bot implements BotController {
     if (!o || !o.alive) { this.target = null; return 'failure'; }
     const visibleNow = t - tg.lastSeen < 0.12;
     const aimH = tg.head ? (o.move.duck > 0.5 ? 1.25 : 1.68) : 1.15;
-    const aimPt = visibleNow ? { x: o.move.pos.x, y: o.move.pos.y + aimH, z: o.move.pos.z } : { x: tg.pos.x, y: tg.pos.y + aimH, z: tg.pos.z };
+    // humans track a moving target slightly behind where it is now
+    const lag = visibleNow ? Math.min(0.12, this.prof.reaction * 0.25) : 0;
+    const aimPt = visibleNow ? { x: o.move.pos.x - o.move.vel.x * lag, y: o.move.pos.y + aimH, z: o.move.pos.z - o.move.vel.z * lag } : { x: tg.pos.x, y: tg.pos.y + aimH, z: tg.pos.z };
     this.lookAt = aimPt;
     const d = vdist(p.move.pos, o.move.pos);
     // abort objectives under fire
@@ -233,9 +249,29 @@ export class Bot implements BotController {
   }
 
   private fire(auto: boolean) {
+    if (this.teammateInLine()) return; // never shoot through a teammate
     if (auto) this.buttons |= BTN.ATTACK;
     else { this.attackToggle = !this.attackToggle; if (this.attackToggle) this.buttons |= BTN.ATTACK; }
   }
+  /** True when a living teammate stands in (or right next to) the current line of fire. */
+  teammateInLine(range = 60): boolean {
+    const p = this.p, eye = eyePos(p.move), dir = viewDir(this.aimYaw, this.aimPitch);
+    const tg = this.target ? this.sim.players.get(this.target.id) : undefined;
+    // rifles and snipers penetrate: a teammate just behind the enemy counts too
+    const limit = tg ? Math.min(range, vdist(p.move.pos, tg.move.pos) + (this.sim.activeDef(p).category === 'sniper' ? 12 : 3)) : range;
+    for (const o of this.sim.players.values()) {
+      if (o === p || !o.alive || this.sim.isEnemy(p, o)) continue;
+      for (const h of [0.5, 1.1, 1.6]) {
+        const c = { x: o.move.pos.x - eye.x, y: o.move.pos.y + h - eye.y, z: o.move.pos.z - eye.z };
+        const along = c.x * dir.x + c.y * dir.y + c.z * dir.z;
+        if (along < 0 || along > limit) continue;
+        const off = Math.hypot(c.x - dir.x * along, c.y - dir.y * along, c.z - dir.z * along);
+        if (off < 0.55 + along * 0.012) return true;
+      }
+    }
+    return false;
+  }
+
   private counterStrafe() {
     const v = this.p.move.vel; const sy = Math.sin(this.aimYaw), cy = Math.cos(this.aimYaw);
     const f = v.x * -sy + v.z * -cy, s = v.x * cy + v.z * -sy;
@@ -245,6 +281,72 @@ export class Bot implements BotController {
   private strafe() {
     if (this.sim.time > this.nextStrafe) { this.strafeDir *= -1; this.nextStrafe = this.sim.time + 0.25 + this.rand() * 0.45; }
     this.buttons |= this.strafeDir > 0 ? BTN.RIGHT : BTN.LEFT;
+  }
+
+  // ---- self-preservation: get out of fire and out of the bomb's blast before it goes off
+  private fleeFrom: Vec3 | null = null; private fleeTo: Vec3 | null = null;
+  dangerEscape(): boolean {
+    const p = this.p, sim = this.sim;
+    this.fleeFrom = null; this.fleeTo = null;
+    if (sim.phase !== 'live' && sim.phase !== 'planted') return false;
+    // standing in a burning molotov/incendiary
+    for (const f of sim.fires) {
+      if (Math.hypot(p.move.pos.x - f.pos.x, p.move.pos.z - f.pos.z) < f.radius + 0.6 && Math.abs(p.move.pos.y - f.pos.y) < 1.5) {
+        const dx = p.move.pos.x - f.pos.x, dz = p.move.pos.z - f.pos.z, l = Math.hypot(dx, dz) || 1;
+        const r = f.radius + 2.5;
+        this.fleeFrom = f.pos; this.fleeTo = { x: f.pos.x + dx / l * r, y: p.move.pos.y, z: f.pos.z + dz / l * r };
+        return true;
+      }
+    }
+    const bomb = sim.bomb;
+    if (bomb.state !== 'planted') return false;
+    const d = vdist(p.move.pos, bomb.pos), timeLeft = bomb.explodeAt - sim.time;
+    if (d > BOMB_SAFE_RADIUS) return false;
+    if (p.team === Team.CT && !sim.isFFA) {
+      if (p.defuseStart > 0) return false; // committed: the defuse logic decides
+      const need = p.kit ? BOMB.defuseTimeKit : BOMB.defuseTime;
+      const mate = bomb.defuser !== -1 && bomb.defuser !== p.id ? sim.players.get(bomb.defuser) : undefined;
+      const mateFinishes = mate && mate.defuseStart > 0 && mate.defuseStart + (mate.kit ? BOMB.defuseTimeKit : BOMB.defuseTime) < bomb.explodeAt - 0.1;
+      if (mateFinishes) return false;
+      if (timeLeft > need + d / 5 + 0.3) return false; // can still make it to the bomb and defuse
+    }
+    // run for it once the remaining time is close to what it takes to get clear
+    if (timeLeft > (BOMB_SAFE_RADIUS - d) / 3.5 + 3.5) return false;
+    this.fleeFrom = bomb.pos;
+    if (this.bombRefuge?.round !== sim.roundNum) this.bombRefuge = { round: sim.roundNum, pos: this.pickRefuge(bomb.pos) };
+    this.fleeTo = this.bombRefuge.pos;
+    return true;
+  }
+
+  private bombRefuge: { round: number; pos: Vec3 } | null = null;
+  /** Nearest reachable spot outside the blast whose route doesn't run back past the bomb. */
+  private pickRefuge(bomb: Vec3): Vec3 {
+    const sim = this.sim, here = this.p.move.pos, d0 = vdist(here, bomb);
+    const cands = [...sim.map.dmSpawns, ...sim.map.spawns.T, ...sim.map.spawns.CT].filter((c) => vdist(c, bomb) > BOMB_SAFE_RADIUS + 2);
+    cands.sort((a, b) => vdist(a, here) - vdist(b, here));
+    let best: { pos: Vec3; len: number } | null = null;
+    for (const c of cands.slice(0, 24)) {
+      const path = sim.nav.findPath(here, c);
+      if (!path) continue;
+      let len = 0, closest = Infinity;
+      for (let i = 1; i < path.length; i++) { len += vdist(path[i - 1], path[i]); closest = Math.min(closest, vdist(path[i], bomb)); }
+      if (closest < Math.min(d0, 6) - 1.5) len += 200; // route doubles back through the blast centre
+      if (!best || len < best.len) best = { pos: c, len };
+    }
+    return best?.pos ?? (this.p.team === Team.T ? this.strategy.tSpawn : this.strategy.ctSpawn);
+  }
+
+  flee(): Status {
+    const p = this.p;
+    const away = this.fleeTo!;
+    this.moveTo(away);
+    const moveBtns = this.buttons & (BTN.FORWARD | BTN.BACK | BTN.LEFT | BTN.RIGHT);
+    if (this.target) {
+      // keep shooting at a visible enemy while backing out, but keep running
+      this.engage();
+      this.buttons = (this.buttons & ~(BTN.FORWARD | BTN.BACK | BTN.LEFT | BTN.RIGHT | BTN.WALK | BTN.CROUCH)) | moveBtns;
+    }
+    return 'running';
   }
 
   blindRetreat(): Status {
@@ -415,9 +517,21 @@ export class Bot implements BotController {
       }
     }
     if (!type || !target) return false;
+    if (!this.safeToThrow(type, target)) return false;
     const plan = this.solveThrow(type, target);
     if (!plan) return false;
     this.throwPlan = plan; this.usedUtilThisRound++;
+    return true;
+  }
+
+  /** Damaging utility must land well away from the thrower and every teammate. */
+  private safeToThrow(type: GrenadeType, at: Vec3): boolean {
+    const r = type === 'he' ? 9.5 : type === 'molotov' || type === 'incendiary' ? 5 : 0;
+    if (!r) return true;
+    for (const o of this.sim.players.values()) {
+      if (!o.alive || (o !== this.p && this.sim.isEnemy(this.p, o))) continue;
+      if (vdist(o.move.pos, at) < r) return false;
+    }
     return true;
   }
 
@@ -425,7 +539,7 @@ export class Bot implements BotController {
   private solveThrow(type: GrenadeType, target: Vec3): ThrowPlan | null {
     const p = this.p, eye = eyePos(p.move);
     const base = yawPitchTo(eye, target);
-    let best: { pitch: number; strength: number; d: number } | null = null;
+    let best: { pitch: number; strength: number; d: number; end?: Vec3 } | null = null;
     for (const strength of [1, 0.6]) for (let pd = -12; pd <= 60; pd += 6) {
       let pitch = pd * DEG; const tp = pitch + 10 * DEG * (1 - Math.abs(pitch) / (Math.PI / 2));
       const dir = viewDir(base.yaw, tp); const sp = 17.1 * (0.3 + 0.7 * strength);
@@ -433,9 +547,10 @@ export class Bot implements BotController {
       const path = simulateGrenadePath(this.sim, start, { x: dir.x * sp, y: dir.y * sp, z: dir.z * sp }, type === 'flash' || type === 'he' ? GRENADES[type].fuse : 3);
       const end = path[path.length - 1];
       const d = type === 'flash' ? Math.abs(vdist(end, target) - 0) : vdist(end, target);
-      if (!best || d < best.d) best = { pitch, strength, d };
+      if (!best || d < best.d) best = { pitch, strength, d, end };
     }
     if (!best || best.d > (type === 'flash' ? 8 : 4)) return null;
+    if (best.end && !this.safeToThrow(type, best.end)) return null;
     return { type, yaw: base.yaw, pitch: best.pitch, strength: best.strength, holdUntil: 0, started: false, expires: this.sim.time + 4 };
   }
 
@@ -504,7 +619,7 @@ export class Bot implements BotController {
     if (this.lookAt) { const a = yawPitchTo(eyePos(p.move), this.lookAt); wantYaw = a.yaw; wantPitch = a.pitch; }
     if (this.target && this.lookAt) {
       // decaying aim error + recoil compensation
-      const k = Math.exp(-this.prof.trackDecay * dt * 2);
+      const k = Math.exp(-this.prof.trackDecay * dt * 1.5);
       this.errYaw *= k; this.errPitch *= k;
       wantYaw += this.errYaw; wantPitch += this.errPitch;
       wantPitch -= p.recoilPitch * this.prof.sprayControl * DEG;
@@ -514,7 +629,8 @@ export class Bot implements BotController {
     // ease-out: slow down near the target like a human flick
     const dy = wrapAngle(wantYaw - this.aimYaw), dp = wantPitch - this.aimPitch;
     const dist = Math.hypot(dy, dp);
-    const step = Math.min(dist, Math.max(maxStep * Math.min(1, dist / (12 * DEG)), dist * 0.35));
+    // never faster than the profile's turn rate (no instant snaps), easing to ~30% speed for the final adjustment
+    const step = Math.min(dist, maxStep * Math.max(0.3, Math.min(1, dist / (12 * DEG))));
     if (dist > 1e-5) { this.aimYaw = wrapAngle(this.aimYaw + dy / dist * step); this.aimPitch = clamp(this.aimPitch + dp / dist * step, -1.5, 1.5); }
     void def;
   }
@@ -560,6 +676,9 @@ export class Bot implements BotController {
     if (p.primary) p.slot = 'primary';
   }
 }
+
+/** Distance from the bomb at which the blast does no damage (gaussian falloff, damage below 1). */
+const BOMB_SAFE_RADIUS = (BOMB.radius / 3) * Math.sqrt(2 * Math.log(BOMB.damage)) + 1;
 
 function turn(cur: number, want: number, max: number) { const d = wrapAngle(want - cur); return wrapAngle(cur + clamp(d, -max, max)); }
 function turnLin(cur: number, want: number, max: number) { return cur + clamp(want - cur, -max, max); }

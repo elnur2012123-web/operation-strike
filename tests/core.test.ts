@@ -3,6 +3,7 @@ import {
   BTN, MatchSim, Team, TICK_DT, World, modePreset, newMoveState, stepMovement, WEAPONS, getMap, mapWorld, NavGraph, Bot, BOT_NAMES, MAP_IDS,
   CATALOG, rollContainer, CASE_ODDS, segmentSphereLength, GRENADES,
 } from '../packages/shared/src/index';
+import { MIN_REACTION, PROFILES } from '../packages/shared/src/ai/difficulty';
 import { applyDamage, traceBullet } from '../packages/shared/src/sim/combat';
 
 const flat = () => new World([{ id: 0, mat: 'concrete', min: { x: -50, y: -1, z: -50 }, max: { x: 50, y: 0, z: 50 } }]);
@@ -171,6 +172,51 @@ describe('bots', () => {
     s.start(); while (s.phase !== 'ended') s.step();
     const k = (pre: string) => [...s.players.values()].filter((p) => p.name.startsWith(pre)).reduce((a, p) => a + p.stats.kills, 0);
     expect(k('Hi')).toBeGreaterThan(k('Lo') * 2);
+  });
+  it('never fire faster than a human could react, even on the hardest level', () => {
+    const s = new MatchSim(modePreset('competitive', 'oldquarter', { seed: 21, maxRounds: 4, overtime: false, botDifficulty: 5 }));
+    s.botFactory = (sim, p) => new Bot(sim, p); s.fillBots(BOT_NAMES); s.start();
+    const firstSight = new Map<number, { id: number; at: number; shot: boolean }>(); const reactions: number[] = [];
+    for (let i = 0; i < 64 * 60 * 12 && s.phase !== 'ended'; i++) {
+      s.step();
+      for (const [id, b] of s.bots as Map<number, any>) {
+        const c = firstSight.get(id);
+        if (!b.target) firstSight.delete(id); else if (!c || c.id !== b.target.id) firstSight.set(id, { id: b.target.id, at: s.time, shot: false });
+      }
+      for (const e of s.takeEvents() as any[]) if (e.e === 'shot') { const c = firstSight.get(e.p); if (c && !c.shot) { c.shot = true; reactions.push(s.time - c.at); } }
+    }
+    expect(reactions.length).toBeGreaterThan(20);
+    expect(Math.min(...reactions)).toBeGreaterThanOrEqual(MIN_REACTION - TICK_DT);
+    for (const p of Object.values(PROFILES)) { expect(p.reaction).toBeGreaterThanOrEqual(0.3); expect(p.hearing).toBeLessThanOrEqual(1); expect(p.fov).toBeLessThanOrEqual(110); }
+  });
+  it('rarely kill themselves or teammates and get clear of their own bomb', () => {
+    let own = 0, total = 0;
+    for (const mapId of ['reactor', 'skyframe']) {
+      const s = new MatchSim(modePreset('competitive', mapId, { seed: 3, maxRounds: 10, overtime: false, botDifficulty: 4 }));
+      s.botFactory = (sim, p) => new Bot(sim, p); s.fillBots(BOT_NAMES); s.start();
+      for (let i = 0; i < 64 * 60 * 25 && s.phase !== 'ended'; i++) {
+        s.step();
+        for (const e of s.takeEvents() as any[]) if (e.e === 'kill') {
+          total++;
+          const k = s.players.get(e.k)!, v = s.players.get(e.v)!;
+          if (k === v || k.team === v.team) own++;
+        }
+      }
+    }
+    expect(total).toBeGreaterThan(60);
+    expect(own / total).toBeLessThan(0.04); // was ~8–10% on these maps before bots avoided the blast and their teammates
+  });
+  it('hold fire when a teammate is in the line of fire', () => {
+    const s = new MatchSim(modePreset('competitive', 'sunscar', { seed: 5, overtime: false }));
+    s.botFactory = (sim, p) => new Bot(sim, p);
+    const a = s.addPlayer('A', { team: Team.T, bot: true, difficulty: 5 }); const m = s.addPlayer('M', { team: Team.T, bot: true, difficulty: 5 });
+    s.start();
+    const bot = s.bots.get(a.id) as any;
+    a.move.pos = { x: 0, y: 0, z: 0 }; m.move.pos = { x: 0, y: 0, z: -6 };
+    bot.aimYaw = 0; bot.aimPitch = 0; // facing -z, straight at the teammate
+    expect(bot.teammateInLine()).toBe(true);
+    bot.aimYaw = Math.PI / 2;
+    expect(bot.teammateInLine()).toBe(false);
   });
 });
 
